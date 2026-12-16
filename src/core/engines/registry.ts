@@ -11,12 +11,6 @@ const ENGINES: Record<EngineId, SourceEngine> = {
   mangathemesia: mangathemesiaEngine,
 };
 
-export const ENGINE_IDS = Object.keys(ENGINES) as EngineId[];
-
-export function isEngineId(value: string): value is EngineId {
-  return value in ENGINES;
-}
-
 export function getEngine(id: EngineId): SourceEngine {
   return ENGINES[id];
 }

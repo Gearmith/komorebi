@@ -1,12 +1,7 @@
 import { getText } from "./http";
 import { getEngine } from "./registry";
-import type { EngineId, SourceContext } from "./types";
+import type { Compatibility, EngineId, SourceContext } from "./types";
 import { SourceError } from "./types";
-
-/** Why a source cannot be read, when no engine works for it. */
-export type IncompatibleReason = "unsupported" | "blocked" | "unreachable";
-
-export type Compatibility = { engine: EngineId; reason: null } | { engine: null; reason: IncompatibleReason };
 
 const KNOWN_HOSTS: Record<string, EngineId> = {
   "mangadex.org": "mangadex",
