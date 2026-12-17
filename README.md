@@ -26,6 +26,8 @@ Requires Node.js 20.9 or newer.
 
 The password is required on Vercel: without it the app answers `503` and explains what to set. A public deployment would otherwise be an open image and scraping proxy that anyone could use on your quota. Locally, the password is optional.
 
+The functions run in the `gru1` region (São Paulo), set in `vercel.json`. Some sites answer servers differently depending on where the request comes from; change the region there to try another one. The Hobby plan allows one region.
+
 To use it on an iPhone, open the deployed site in Safari and choose **Share → Add to Home Screen**.
 
 ## What it can and cannot read
