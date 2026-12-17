@@ -16,7 +16,16 @@ export interface PinnedRequestInit {
   headers: Record<string, string>;
   body?: string;
   signal: AbortSignal;
+  /** How long the connection (TCP and TLS) may take. Defaults to {@link CONNECT_TIMEOUT_MS}. */
+  connectTimeoutMs?: number;
 }
+
+/*
+ * Much shorter than a whole request may take. An address that never accepts
+ * the connection (a dead server, or the block address some DNS filters answer
+ * with) then fails early, and the caller can resolve the name again.
+ */
+const CONNECT_TIMEOUT_MS = 5_000;
 
 /** Statuses that never carry a body; `Response` refuses one for them. */
 const NULL_BODY_STATUSES = new Set([204, 205, 304]);
@@ -63,6 +72,14 @@ export function pinnedFetch(url: URL, addresses: string[], init: PinnedRequestIn
       },
     );
     outgoing.on("error", reject);
+    outgoing.on("socket", (socket) => {
+      const connectTimer = setTimeout(
+        () => outgoing.destroy(new Error(`connect timeout (${addresses.join(", ")})`)),
+        init.connectTimeoutMs ?? CONNECT_TIMEOUT_MS,
+      );
+      socket.once(url.protocol === "https:" ? "secureConnect" : "connect", () => clearTimeout(connectTimer));
+      socket.once("close", () => clearTimeout(connectTimer));
+    });
     outgoing.end(init.body);
   });
 }

@@ -124,6 +124,22 @@ describe("pinnedFetch", () => {
     expect(seen[0]).toMatchObject({ method: "POST", body: "", contentLength: "0" });
   });
 
+  it("gives up on an address that never accepts the connection", async () => {
+    // TEST-NET-1 is routed nowhere, like the block addresses some DNS filters answer with.
+    const started = Date.now();
+    const attempt = pinnedFetch(target("/hello"), ["192.0.2.1"], init({ connectTimeoutMs: 200, signal: AbortSignal.timeout(5000) }));
+
+    await expect(attempt).rejects.toThrow(/connect/i);
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  it("does not count a slow answer as a failed connection", async () => {
+    const response = await pinnedFetch(target("/hello"), ["127.0.0.1"], init({ connectTimeoutMs: 200 }));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(await response.text()).toBe("plain text");
+  });
+
   it("rejects when the signal aborts before an answer", async () => {
     await expect(pinnedFetch(target("/slow"), ["127.0.0.1"], init({ signal: AbortSignal.timeout(150) }))).rejects.toThrow();
   });
