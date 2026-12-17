@@ -1,26 +1,147 @@
 @import "tailwindcss";
 
+/*
+ * Komorebi design tokens — warm minimalism.
+ * Warm paper neutrals, one terracotta accent, soft radii, almost no shadow.
+ * Every text/background pair below meets WCAG AA (4.5:1) in both themes.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #faf6f0;
+  --surface: #fffdf9;
+  --surface-muted: #f1ebe2;
+  --line: #e4dbce;
+  /* Boundary of controls (fields, switches): 3:1 against surfaces. */
+  --control-line: #9c8f83;
+  --surface-raised: #fffdf9;
+  --ink: #2a2420;
+  --ink-muted: #6b5f55;
+  --accent: #b4532a;
+  --accent-strong: #99431f;
+  --accent-soft: #f4e2d6;
+  --on-accent: #ffffff;
+  --positive: #4a6a41;
+  --positive-soft: #e5eddf;
+  --danger: #a8362c;
+  --danger-soft: #f6e0dc;
+  --reader-bg: #171311;
+  --reader-ink: #f3ece4;
+  --reader-muted: #b9aca0;
+  --shadow: 0 1px 2px rgb(72 52 36 / 0.06), 0 8px 24px rgb(72 52 36 / 0.06);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #1b1714;
+  --surface: #24201c;
+  --surface-muted: #2e2924;
+  --line: #3d352e;
+  --control-line: #85786c;
+  --surface-raised: #4a4038;
+  --ink: #f3ece4;
+  --ink-muted: #b5a99c;
+  --accent: #e08b5e;
+  --accent-strong: #eba27b;
+  --accent-soft: #3d2a1f;
+  --on-accent: #1b1714;
+  --positive: #a3c397;
+  --positive-soft: #29331f;
+  --danger: #ee9286;
+  --danger-soft: #40231f;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.25);
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-line: var(--line);
+  --color-control-line: var(--control-line);
+  --color-surface-raised: var(--surface-raised);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-reader-bg: var(--reader-bg);
+  --color-reader-ink: var(--reader-ink);
+  --color-reader-muted: var(--reader-muted);
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-face), ui-serif, Georgia, serif;
+  --shadow-soft: var(--shadow);
+  --radius-card: 0.875rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+@keyframes shimmer {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility animate-shimmer {
+  animation: shimmer 900ms ease-in-out infinite alternate;
+}
+
+@utility animate-rise {
+  animation: rise 240ms ease-out both;
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }

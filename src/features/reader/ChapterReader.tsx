@@ -1,0 +1,288 @@
+"use client";
+
+import { memo, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import Link from "next/link";
+import { ArrowLeft, ChevronLeft, ChevronRight, ImageOff } from "lucide-react";
+import { Button, buttonClasses } from "@/components/ui/Button";
+import type { Chapter } from "@/core/engines/types";
+import { findProgress, saveProgress, setChapterRead } from "@/core/library/library";
+import type { LibraryManga, MangaRef } from "@/core/library/types";
+import { getLibrary, updateLibrary } from "@/features/library/store";
+import { imageProxyUrl } from "@/lib/api";
+import { cn } from "@/lib/cn";
+import { mangaHref, readerHref } from "@/lib/routes";
+
+/** How far the reader must scroll down before the controls get out of the way. */
+const HIDE_CONTROLS_AFTER_PX = 12;
+/** Scrolling caused by the page slider must not hide the controls being used. */
+const SLIDER_SCROLL_GRACE_MS = 800;
+/** Pages around the starting page load at once; the rest load as they approach. */
+const EAGER_PAGES_AROUND_START = 2;
+
+interface ChapterReaderProps {
+  /** What the library stores about the manga; `null` until it is known. */
+  manga: LibraryManga | null;
+  mangaRef: MangaRef;
+  chapterId: string;
+  chapterName: string;
+  pages: string[];
+  imageReferer: string;
+  nextChapter: Chapter | null;
+  previousChapter: Chapter | null;
+}
+
+/**
+ * Long-strip reader. It reopens a chapter on the page where the reader left,
+ * records the page in view as they scroll, and marks the chapter as read on
+ * its last page.
+ */
+export function ChapterReader({
+  manga,
+  mangaRef,
+  chapterId,
+  chapterName,
+  pages,
+  imageReferer,
+  nextChapter,
+  previousChapter,
+}: ChapterReaderProps) {
+  const lastPage = pages.length - 1;
+  const [initialPage] = useState(() => {
+    const saved = findProgress(getLibrary(), mangaRef);
+    return saved?.chapterId === chapterId ? Math.min(saved.page, lastPage) : 0;
+  });
+  const [currentPage, setCurrentPage] = useState(initialPage);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const pageElements = useRef<(HTMLDivElement | null)[]>([]);
+  const ignoreScrollUntil = useRef(0);
+
+  const registerPage = useCallback((index: number, element: HTMLDivElement | null) => {
+    pageElements.current[index] = element;
+  }, []);
+
+  // Start where the reader left off (or at the top of a new chapter), then
+  // follow the page that crosses the middle of the screen.
+  useEffect(() => {
+    if (initialPage > 0) pageElements.current[initialPage]?.scrollIntoView({ block: "start" });
+    else window.scrollTo(0, 0);
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const inView = entries.find((entry) => entry.isIntersecting);
+        if (inView) setCurrentPage(Number((inView.target as HTMLElement).dataset.index));
+      },
+      { rootMargin: "-50% 0px -50% 0px" },
+    );
+    for (const element of pageElements.current) if (element) observer.observe(element);
+    return () => observer.disconnect();
+  }, [initialPage, pages.length]);
+
+  // Remember the position on every page change, so nothing is lost if the tab closes.
+  const title = manga?.title;
+  const coverUrl = manga?.coverUrl;
+  const mangaReferer = manga?.imageReferer;
+  const { sourceKey, mangaId } = mangaRef;
+  useEffect(() => {
+    if (title === undefined || coverUrl === undefined || mangaReferer === undefined) return;
+    const ref = { sourceKey, mangaId };
+    updateLibrary((state) => {
+      const next = saveProgress(
+        state,
+        { ...ref, title, coverUrl, imageReferer: mangaReferer, chapterId, chapterName, page: currentPage, pageCount: lastPage + 1 },
+        Date.now(),
+      );
+      return currentPage === lastPage ? setChapterRead(next, ref, chapterId, true) : next;
+    });
+  }, [sourceKey, mangaId, title, coverUrl, mangaReferer, chapterId, chapterName, currentPage, lastPage]);
+
+  // Controls step aside while reading down. Tab and Escape bring them back,
+  // so keyboard readers are never locked out.
+  useEffect(() => {
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y > lastY + HIDE_CONTROLS_AFTER_PX && Date.now() > ignoreScrollUntil.current) setControlsVisible(false);
+      lastY = y;
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Tab" || event.key === "Escape") setControlsVisible(true);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  const goToPage = (index: number) => {
+    ignoreScrollUntil.current = Date.now() + SLIDER_SCROLL_GRACE_MS;
+    pageElements.current[index]?.scrollIntoView({ block: "start" });
+    setCurrentPage(index);
+  };
+
+  const pageLabel = `Page ${currentPage + 1} of ${pages.length}`;
+  const barClasses = "fixed inset-x-0 z-20 bg-reader-bg/95 backdrop-blur transition-transform duration-200";
+
+  return (
+    <>
+      <header inert={!controlsVisible} className={cn(barClasses, "top-0 border-b border-white/10 pt-safe", !controlsVisible && "-translate-y-full")}>
+        <div className="mx-auto flex max-w-3xl items-center gap-1 px-2 py-1.5">
+          <Link
+            href={mangaHref(mangaRef)}
+            aria-label="Back to the manga"
+            title="Back to the manga"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-200 hover:bg-white/10"
+          >
+            <ArrowLeft aria-hidden className="size-5" />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="truncate font-medium">{manga?.title ?? "Reading"}</h1>
+            <p className="truncate text-sm text-reader-muted">{chapterName}</p>
+          </div>
+        </div>
+      </header>
+
+      <main onClick={() => setControlsVisible((visible) => !visible)} className="mx-auto max-w-3xl pt-16 pb-8">
+        {pages.map((url, index) => (
+          <ReaderPage
+            key={url}
+            index={index}
+            total={pages.length}
+            url={url}
+            referer={imageReferer}
+            eager={Math.abs(index - initialPage) <= EAGER_PAGES_AROUND_START}
+            register={registerPage}
+          />
+        ))}
+
+        <section
+          aria-label="End of chapter"
+          onClick={(event) => event.stopPropagation()}
+          className="flex flex-col items-center gap-4 px-4 pt-12 pb-28 text-center"
+        >
+          <p className="text-reader-muted">End of {chapterName}</p>
+          {nextChapter ? (
+            <Link href={readerHref(mangaRef, nextChapter.id)} replace className={buttonClasses("primary")}>
+              Next: {nextChapter.name}
+              <ChevronRight aria-hidden className="size-4" />
+            </Link>
+          ) : (
+            <p className="font-display text-xl">You are up to date</p>
+          )}
+          <Link href={mangaHref(mangaRef)} className={buttonClasses("ghost")}>
+            Back to the manga
+          </Link>
+        </section>
+      </main>
+
+      <footer inert={!controlsVisible} className={cn(barClasses, "bottom-0 border-t border-white/10 pb-safe", !controlsVisible && "translate-y-full")}>
+        <div className="mx-auto flex max-w-3xl items-center gap-2 px-2 py-1.5">
+          <ChapterLink chapter={previousChapter} mangaRef={mangaRef} label="Previous chapter">
+            <ChevronLeft aria-hidden className="size-5" />
+          </ChapterLink>
+          <input
+            type="range"
+            min={1}
+            max={pages.length}
+            value={currentPage + 1}
+            aria-label="Page"
+            aria-valuetext={pageLabel}
+            onChange={(event) => goToPage(Number(event.target.value) - 1)}
+            className="h-11 min-w-0 flex-1 cursor-pointer accent-(--accent)"
+          />
+          <span aria-hidden className="w-16 shrink-0 text-center text-sm text-reader-muted tabular-nums">
+            {currentPage + 1} / {pages.length}
+          </span>
+          <ChapterLink chapter={nextChapter} mangaRef={mangaRef} label="Next chapter">
+            <ChevronRight aria-hidden className="size-5" />
+          </ChapterLink>
+        </div>
+      </footer>
+
+      {/* Always-visible progress line, so position is clear with the controls hidden. */}
+      <div
+        role="progressbar"
+        aria-label="Chapter progress"
+        aria-valuemin={1}
+        aria-valuemax={pages.length}
+        aria-valuenow={currentPage + 1}
+        aria-valuetext={pageLabel}
+        className="fixed inset-x-0 bottom-0 z-10 h-0.5 bg-white/10"
+      >
+        <div className="h-full bg-accent transition-[width] duration-200" style={{ width: `${((currentPage + 1) / pages.length) * 100}%` }} />
+      </div>
+    </>
+  );
+}
+
+interface ChapterLinkProps {
+  chapter: Chapter | null;
+  mangaRef: MangaRef;
+  label: string;
+  children: React.ReactNode;
+}
+
+function ChapterLink({ chapter, mangaRef, label, children }: ChapterLinkProps) {
+  const classes = "inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-200";
+  if (!chapter) {
+    return (
+      <span role="link" aria-disabled aria-label={label} className={cn(classes, "opacity-35")}>
+        {children}
+      </span>
+    );
+  }
+  return (
+    <Link href={readerHref(mangaRef, chapter.id)} replace aria-label={`${label}: ${chapter.name}`} title={`${label}: ${chapter.name}`} className={cn(classes, "hover:bg-white/10")}>
+      {children}
+    </Link>
+  );
+}
+
+interface ReaderPageProps {
+  index: number;
+  total: number;
+  url: string;
+  referer: string;
+  eager: boolean;
+  register: (index: number, element: HTMLDivElement | null) => void;
+}
+
+/** One page of the strip. A page that fails to load can be retried on its own. */
+const ReaderPage = memo(function ReaderPage({ index, total, url, referer, eager, register }: ReaderPageProps) {
+  const [status, setStatus] = useState<"loading" | "loaded" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
+
+  const retry = (event: MouseEvent) => {
+    event.stopPropagation();
+    setStatus("loading");
+    setAttempt(attempt + 1);
+  };
+
+  return (
+    <div ref={(element) => register(index, element)} data-index={index}>
+      {status === "error" ? (
+        <div className="flex aspect-[2/3] flex-col items-center justify-center gap-3 border-y border-white/10 text-reader-muted">
+          <ImageOff aria-hidden className="size-8" />
+          <p>
+            Page {index + 1} could not be loaded
+          </p>
+          <Button onClick={retry}>Try again</Button>
+        </div>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- pages stream through our own proxy at full size; next/image would recompress them and spend Vercel's image quota
+        <img
+          key={attempt}
+          src={`${imageProxyUrl(url, referer)}${attempt > 0 ? `&retry=${attempt}` : ""}`}
+          alt={`Page ${index + 1} of ${total}`}
+          loading={eager ? "eager" : "lazy"}
+          decoding="async"
+          onLoad={() => setStatus("loaded")}
+          onError={() => setStatus("error")}
+          // Until it loads, the page keeps a typical manga proportion so the strip does not jump.
+          className={cn("mx-auto block w-full", status === "loading" && "aspect-[2/3] animate-shimmer bg-white/5")}
+        />
+      )}
+    </div>
+  );
+});
