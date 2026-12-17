@@ -27,6 +27,19 @@ export interface PinnedRequestInit {
  */
 const CONNECT_TIMEOUT_MS = 5_000;
 
+/** Shortest time one address gets to accept the connection. */
+const MIN_ATTEMPT_MS = 1_000;
+
+/**
+ * Time each address gets before the next one is tried. Node gives each 250 ms
+ * by default; a distant server on a busy link misses that on every address,
+ * and the request fails although the site is up.
+ */
+export function attemptTimeoutMs(connectTimeoutMs: number, addressCount: number): number {
+  const share = Math.floor(connectTimeoutMs / Math.max(addressCount, 1));
+  return Math.min(connectTimeoutMs, Math.max(MIN_ATTEMPT_MS, share));
+}
+
 /** Statuses that never carry a body; `Response` refuses one for them. */
 const NULL_BODY_STATUSES = new Set([204, 205, 304]);
 
@@ -47,35 +60,38 @@ export function pinnedLookup(addresses: string[]): LookupFunction {
  */
 export function pinnedFetch(url: URL, addresses: string[], init: PinnedRequestInit): Promise<Response> {
   return new Promise((resolve, reject) => {
+    const connectTimeoutMs = init.connectTimeoutMs ?? CONNECT_TIMEOUT_MS;
     const transport = url.protocol === "https:" ? https : http;
-    const outgoing = transport.request(
-      url,
-      {
-        method: init.method,
-        headers: {
-          ...init.headers,
-          "Accept-Encoding": "gzip, deflate, br",
-          ...(init.method === "POST" ? { "Content-Length": String(Buffer.byteLength(init.body ?? "")) } : {}),
-        },
-        lookup: pinnedLookup(addresses),
-        signal: init.signal,
-        // One connection per request: a pooled socket could outlive the check that allowed it.
-        agent: false,
+    // `autoSelectFamilyAttemptTimeout` belongs to the socket; the request passes it on, its type does not list it.
+    const options: https.RequestOptions & { autoSelectFamilyAttemptTimeout: number } = {
+      method: init.method,
+      headers: {
+        ...init.headers,
+        "Accept-Encoding": "gzip, deflate, br",
+        ...(init.method === "POST" ? { "Content-Length": String(Buffer.byteLength(init.body ?? "")) } : {}),
       },
-      (incoming) => {
-        try {
-          resolve(toResponse(incoming));
-        } catch (error) {
-          incoming.destroy();
-          reject(error);
-        }
-      },
+      lookup: pinnedLookup(addresses),
+      autoSelectFamilyAttemptTimeout: attemptTimeoutMs(connectTimeoutMs, addresses.length),
+      signal: init.signal,
+      // One connection per request: a pooled socket could outlive the check that allowed it.
+      agent: false,
+    };
+    const outgoing = transport.request(url, options, (incoming) => {
+      try {
+        resolve(toResponse(incoming));
+      } catch (error) {
+        incoming.destroy();
+        reject(error);
+      }
+    });
+    // When every address fails, Node rejects with an empty message and only a code.
+    outgoing.on("error", (error: NodeJS.ErrnoException) =>
+      reject(error.message ? error : new Error(`connection failed (${error.code ?? error.name})`, { cause: error })),
     );
-    outgoing.on("error", reject);
     outgoing.on("socket", (socket) => {
       const connectTimer = setTimeout(
         () => outgoing.destroy(new Error(`connect timeout (${addresses.join(", ")})`)),
-        init.connectTimeoutMs ?? CONNECT_TIMEOUT_MS,
+        connectTimeoutMs,
       );
       socket.once(url.protocol === "https:" ? "secureConnect" : "connect", () => clearTimeout(connectTimer));
       socket.once("close", () => clearTimeout(connectTimer));

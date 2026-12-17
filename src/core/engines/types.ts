@@ -1,4 +1,4 @@
-export const ENGINE_IDS = ["mangadex", "inmanga", "madara", "mangathemesia"] as const;
+export const ENGINE_IDS = ["mangadex", "inmanga", "mangaoni", "madara", "mangathemesia"] as const;
 
 /** Identifier of a native source engine. */
 export type EngineId = (typeof ENGINE_IDS)[number];

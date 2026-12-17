@@ -153,7 +153,7 @@ export function SettingsView() {
         <Section title="About sources">
           <p className="text-ink-muted">
             Repository sources are Android extensions, which a website cannot run. Komorebi reads sites with its own engines: MangaDex,
-            InManga, and sites built on the Madara and MangaThemesia themes. Other sources appear in the catalog but cannot be read yet,
+            InManga, MangaOni, and sites built on the Madara and MangaThemesia themes. Other sources appear in the catalog but cannot be read yet,
             and some sites block automated readers.
           </p>
         </Section>

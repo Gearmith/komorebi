@@ -5,6 +5,7 @@ describe("engineForKnownHost", () => {
   it("maps sites that have a dedicated engine", () => {
     expect(engineForKnownHost("https://mangadex.org")).toBe("mangadex");
     expect(engineForKnownHost("https://www.inmanga.com/")).toBe("inmanga");
+    expect(engineForKnownHost("https://manga-oni.com")).toBe("mangaoni");
   });
 
   it("returns null for any other site", () => {
