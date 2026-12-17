@@ -2,7 +2,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pinnedFetch, pinnedLookup } from "./pinned-fetch";
+import { attemptTimeoutMs, pinnedFetch, pinnedLookup } from "./pinned-fetch";
 
 interface Seen {
   method?: string;
@@ -73,7 +73,30 @@ describe("pinnedLookup", () => {
   });
 });
 
+describe("attemptTimeoutMs", () => {
+  it("shares the connection time between the addresses", () => {
+    expect(attemptTimeoutMs(5000, 1)).toBe(5000);
+    expect(attemptTimeoutMs(5000, 2)).toBe(2500);
+    expect(attemptTimeoutMs(5000, 4)).toBe(1250);
+  });
+
+  it("never drops below a second, which a slow handshake needs", () => {
+    // Node's own default is 250 ms: a distant server on a busy link misses it on every address.
+    expect(attemptTimeoutMs(5000, 20)).toBe(1000);
+    expect(attemptTimeoutMs(300, 2)).toBe(300);
+  });
+});
+
 describe("pinnedFetch", () => {
+  it("says the connection failed when every address is dead", async () => {
+    const started = Date.now();
+    const attempt = pinnedFetch(target("/hello"), ["192.0.2.1", "192.0.2.2"], init({ connectTimeoutMs: 400, signal: AbortSignal.timeout(5000) }));
+
+    // Node reports this case with an empty message.
+    await expect(attempt).rejects.toThrow(/connect/i);
+    expect(Date.now() - started).toBeLessThan(2500);
+  });
+
   it("connects to the given address and keeps the host name in the request", async () => {
     seen = [];
     const response = await pinnedFetch(target("/hello?x=1"), ["127.0.0.1"], init());
