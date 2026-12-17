@@ -2,7 +2,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pinnedFetch, pinnedLookup } from "./pinned-fetch";
+import { attemptTimeoutMs, pinnedFetch, pinnedLookup } from "./pinned-fetch";
 
 interface Seen {
   method?: string;
@@ -73,7 +73,33 @@ describe("pinnedLookup", () => {
   });
 });
 
+describe("attemptTimeoutMs", () => {
+  it("shares the connection time between the addresses", () => {
+    expect(attemptTimeoutMs(5000, 1)).toBe(5000);
+    expect(attemptTimeoutMs(5000, 2)).toBe(2500);
+    expect(attemptTimeoutMs(5000, 4)).toBe(1250);
+  });
+
+  it("never drops below a second, which a slow handshake needs", () => {
+    // Node's own default is 250 ms: a distant server on a busy link misses it on every address.
+    expect(attemptTimeoutMs(5000, 20)).toBe(1000);
+    expect(attemptTimeoutMs(300, 2)).toBe(300);
+  });
+});
+
 describe("pinnedFetch", () => {
+  it("names the error code when every address refuses the connection", async () => {
+    const closed = http.createServer();
+    await new Promise<void>((resolve) => closed.listen(0, "127.0.0.1", resolve));
+    const closedPort = (closed.address() as AddressInfo).port;
+    await new Promise((resolve) => closed.close(resolve));
+
+    const attempt = pinnedFetch(new URL(`http://site.example:${closedPort}/hello`), ["127.0.0.1", "::ffff:127.0.0.1"], init());
+
+    // Node reports several failed addresses together, with an empty message.
+    await expect(attempt).rejects.toThrow(/connection failed \(ECONNREFUSED\)/);
+  });
+
   it("connects to the given address and keeps the host name in the request", async () => {
     seen = [];
     const response = await pinnedFetch(target("/hello?x=1"), ["127.0.0.1"], init());

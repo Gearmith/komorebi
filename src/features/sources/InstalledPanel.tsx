@@ -16,6 +16,7 @@ import { useSourceInstaller } from "./useSourceInstaller";
 const ENGINE_LABELS: Record<EngineId, string> = {
   mangadex: "MangaDex",
   inmanga: "InManga",
+  mangaoni: "MangaOni",
   madara: "Madara",
   mangathemesia: "MangaThemesia",
 };
