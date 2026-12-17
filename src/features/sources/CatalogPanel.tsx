@@ -12,6 +12,7 @@ import { useLibrary } from "@/features/library/store";
 import { apiGet, describeError, repositoryUrl } from "@/lib/api";
 import { SourceRow } from "./SourceRow";
 import { INCOMPATIBLE_LABELS, useSourceInstaller } from "./useSourceInstaller";
+import { filterCatalog } from "@/core/catalog/filter";
 
 const PAGE_SIZE = 60;
 const ALL_LANGUAGES = "";
@@ -95,11 +96,8 @@ function RepositoryCatalog({ repository }: { repository: Repository }) {
   // Until the reader picks one, start on their own language when the catalog has it.
   const browserLanguage = navigator.language.split("-")[0];
   const activeLanguage = language ?? (languages.includes(browserLanguage) ? browserLanguage : ALL_LANGUAGES);
-  const needle = search.trim().toLowerCase();
-  const matches = sources
-    .filter((source) => activeLanguage === ALL_LANGUAGES || source.lang === activeLanguage)
-    .filter((source) => !needle || source.name.toLowerCase().includes(needle) || source.baseUrl.toLowerCase().includes(needle))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const matches = filterCatalog(sources, { language: activeLanguage === ALL_LANGUAGES ? null : activeLanguage, query: search });
+  const inOtherLanguages = activeLanguage === ALL_LANGUAGES ? 0 : matches.filter((source) => source.lang !== activeLanguage).length;
 
   const onInstall = async (source: CatalogSource) => {
     setMessages((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== source.id)));
@@ -152,6 +150,7 @@ function RepositoryCatalog({ repository }: { repository: Repository }) {
 
       <p aria-live="polite" className="text-sm text-ink-muted">
         {matches.length} {matches.length === 1 ? "source" : "sources"}
+        {inOtherLanguages > 0 && `, ${inOtherLanguages} in other languages`}
       </p>
 
       {matches.length === 0 ? (
