@@ -8,7 +8,7 @@ import { SourceError } from "./types";
  * MangaOni (manga-oni.com), a Spanish aggregator. Everything is plain HTML:
  *
  *   list      GET /directorio?filtro=visitas|id&orden=desc&p=N
- *   search    GET /buscar?q=text                       (one page of results)
+ *   search    GET /buscar?q=text&p=N
  *   manga     GET /manga/<slug>/                       (details and every chapter)
  *   pages     GET /lector/<slug>/<chapter>/            (list in a `unicap` script variable)
  *
@@ -38,7 +38,7 @@ export function parseMangaoniList(html: string, baseUrl: string, page: number): 
     .filter((item) => item.id && item.title && !seen.has(item.id) && seen.add(item.id));
 
   const next = String(page + 1);
-  const hasNextPage = $('a[href*="/directorio"]')
+  const hasNextPage = $('a[href*="/directorio"], a[href*="/buscar"]')
     .toArray()
     .some((link) => {
       try {
@@ -121,7 +121,15 @@ export function parseMangaoniPages(html: string): string[] {
   if (!/^https?:\/\//i.test(directory) || !Array.isArray(files)) {
     throw new SourceError("parse", "The chapter page lists its pages in an unknown form");
   }
-  return files.filter((file): file is string => typeof file === "string" && file.length > 0).map((file) => new URL(file, directory).href);
+  try {
+    return files.filter((file): file is string => typeof file === "string" && file.length > 0).map((file) => new URL(file, directory).href);
+  } catch {
+    throw new SourceError("parse", "The chapter page lists a page with an invalid address");
+  }
+}
+
+export function mangaoniSearchUrl(source: SourceContext, text: string, page: number): string {
+  return `${originOf(source.baseUrl)}/buscar?${new URLSearchParams({ q: text, p: String(page) })}`;
 }
 
 function directoryUrl(source: SourceContext, kind: BrowseKind, page: number): string {
@@ -149,10 +157,7 @@ export const mangaoniEngine: SourceEngine = {
   },
 
   async search(source, text, page) {
-    // The site answers a search with a single page.
-    if (page > 1) return { items: [], hasNextPage: false };
-    const url = `${originOf(source.baseUrl)}/buscar?${new URLSearchParams({ q: text })}`;
-    return parseMangaoniList(await getText(url), source.baseUrl, page);
+    return parseMangaoniList(await getText(mangaoniSearchUrl(source, text, page)), source.baseUrl, page);
   },
 
   async manga(source, mangaId) {

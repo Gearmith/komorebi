@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseMangaoniChapters, parseMangaoniDetail, parseMangaoniList, parseMangaoniPages } from "./mangaoni";
+import { mangaoniSearchUrl, parseMangaoniChapters, parseMangaoniDetail, parseMangaoniList, parseMangaoniPages } from "./mangaoni";
 import { SourceError } from "./types";
 
 const BASE = "https://manga-oni.com";
@@ -12,12 +12,15 @@ const DIRECTORY_HTML = `
 </div>
 <nav class="paginacion"><a href="https://manga-oni.com/directorio?filtro=visitas&orden=desc&p=1">1</a><a href="https://manga-oni.com/directorio?filtro=visitas&orden=desc&p=3">3</a><a href="https://manga-oni.com/directorio?filtro=visitas&orden=desc&p=479">479</a></nav>`;
 
-// Trimmed from the site's search page: covers load directly, title in a link, no pagination.
+// Trimmed from the site's search page: covers load directly, title in a link.
 const SEARCH_HTML = `
 <div id="article-div"> <h3 class="carousel t"><span class="icon-search"></span> one piece - Resultados de la búsqueda</h3>
   <div class="_135yj _2FQAt _2mJki"><a href="https://manga-oni.com/manga/one-piece/" itemprop="url" class="_1A2Dc _38LRT"> <div class="_1-8M9 YJV0_"><img src="https://oni.ntr-files.online/public/archivos/mangas/one-piece/cover.jpg?1782517608" alt="One Piece" itemprop="image" class="EB2Aw _eoev"></div></a> <div class="_2NNxg"><a href="https://manga-oni.com/manga/one-piece/" class="_1A2Dc _2uHIS">One Piece</a></div> <div class="_8MJIu timeago" datetime=""></div> </div>
   <div class="_135yj _2FQAt _2mJki"><a href="https://manga-oni.com/manga/one-piece-full-color/" itemprop="url" class="_1A2Dc _38LRT"> <div class="_1-8M9 YJV0_"><img src="https://oni.ntr-files.online/public/archivos/mangas/one-piece-full-color/cover.jpg?1584150630" alt="One Piece (Full Color)" itemprop="image" class="EB2Aw _eoev"></div></a> </div>
 </div>`;
+
+// Pager of a search with more results, as the site writes it.
+const SEARCH_PAGER_HTML = `<nav><ul class="pagination"><li class="page-item"><a class="page-link" href="https://manga-oni.com/buscar?q=one%20piece&amp;p=2">2</a></li><li class="page-item"><a class="page-link" href="https://manga-oni.com/buscar?q=one%20piece&amp;p=2" rel="next" aria-label="Siguiente &raquo;">&rsaquo;</a></li></ul></nav>`;
 
 const MANGA_HTML = `
 <article class="manga post hentry"> <header class="entry-header"> <h1 class="post-title"> <a data-id="42" class="ajp" href="https://manga-oni.com/manga/one-piece/">One Piece</a> </h1>
@@ -60,7 +63,14 @@ describe("parseMangaoniList", () => {
     expect(parseMangaoniList(DIRECTORY_HTML, BASE, 479).hasNextPage).toBe(false);
   });
 
-  it("reads search results once each, without a next page", () => {
+  it("sees the next page of a search", () => {
+    const html = SEARCH_HTML + SEARCH_PAGER_HTML;
+
+    expect(parseMangaoniList(html, BASE, 1).hasNextPage).toBe(true);
+    expect(parseMangaoniList(html, BASE, 2).hasNextPage).toBe(false);
+  });
+
+  it("reads search results once each, without a next page when the pager is absent", () => {
     const list = parseMangaoniList(SEARCH_HTML, BASE, 1);
 
     expect(list.items.map((item) => [item.id, item.title])).toEqual([
@@ -73,6 +83,15 @@ describe("parseMangaoniList", () => {
 
   it("returns an empty list for a page without manga", () => {
     expect(parseMangaoniList("<div id='article-div'></div>", BASE, 1)).toEqual({ items: [], hasNextPage: false });
+  });
+});
+
+describe("mangaoniSearchUrl", () => {
+  it("asks for the text and the page", () => {
+    expect(mangaoniSearchUrl({ baseUrl: BASE, lang: "es" }, "one piece", 1)).toBe("https://manga-oni.com/buscar?q=one+piece&p=1");
+    expect(mangaoniSearchUrl({ baseUrl: "https://manga-oni.com/", lang: "es" }, "ñandú & co", 3)).toBe(
+      "https://manga-oni.com/buscar?q=%C3%B1and%C3%BA+%26+co&p=3",
+    );
   });
 });
 
@@ -132,6 +151,8 @@ describe("parseMangaoniPages", () => {
     ["a list that is not base64 of the expected form", "<script> var unicap = '!!!not-base64!!!'; </script>"],
     ["file names that are not JSON", chapterHtml("https://oni.ntr-files.online/dir/||not json||")],
     ["a directory that is not a web address", chapterHtml('javascript:alert(1)||["a.jpg"]||')],
+    ["a directory that is not a valid address", chapterHtml('http://||["a.jpg"]||')],
+    ["a file name that is not a valid address", chapterHtml('https://oni.ntr-files.online/dir/||["http://["]||')],
   ])("fails to parse %s", (_name, html) => {
     expect(() => parseMangaoniPages(html)).toThrow(SourceError);
   });

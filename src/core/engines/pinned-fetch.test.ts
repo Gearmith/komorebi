@@ -88,13 +88,16 @@ describe("attemptTimeoutMs", () => {
 });
 
 describe("pinnedFetch", () => {
-  it("says the connection failed when every address is dead", async () => {
-    const started = Date.now();
-    const attempt = pinnedFetch(target("/hello"), ["192.0.2.1", "192.0.2.2"], init({ connectTimeoutMs: 400, signal: AbortSignal.timeout(5000) }));
+  it("names the error code when every address refuses the connection", async () => {
+    const closed = http.createServer();
+    await new Promise<void>((resolve) => closed.listen(0, "127.0.0.1", resolve));
+    const closedPort = (closed.address() as AddressInfo).port;
+    await new Promise((resolve) => closed.close(resolve));
 
-    // Node reports this case with an empty message.
-    await expect(attempt).rejects.toThrow(/connect/i);
-    expect(Date.now() - started).toBeLessThan(2500);
+    const attempt = pinnedFetch(new URL(`http://site.example:${closedPort}/hello`), ["127.0.0.1", "::ffff:127.0.0.1"], init());
+
+    // Node reports several failed addresses together, with an empty message.
+    await expect(attempt).rejects.toThrow(/connection failed \(ECONNREFUSED\)/);
   });
 
   it("connects to the given address and keeps the host name in the request", async () => {
