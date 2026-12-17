@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { Download, Trash2, Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
+import useSWR from "swr";
+import { Download, LogOut, Trash2, Upload } from "lucide-react";
 import { PageHeader } from "@/components/shell/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Feedback";
@@ -9,6 +11,7 @@ import { Segmented, Switch } from "@/components/ui/Fields";
 import { emptyLibrary, parseLibraryState, updateSettings } from "@/core/library/library";
 import type { LibraryState, ThemePreference } from "@/core/library/types";
 import { replaceLibrary, updateLibrary, useLibrary } from "@/features/library/store";
+import { apiGet } from "@/lib/api";
 import { applyTheme } from "@/lib/theme";
 
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
@@ -145,6 +148,8 @@ export function SettingsView() {
           {feedback && <Notice tone={feedback.tone}>{feedback.message}</Notice>}
         </Section>
 
+        <AccessSection />
+
         <Section title="About sources">
           <p className="text-ink-muted">
             Repository sources are Android extensions, which a website cannot run. Komorebi reads sites with its own engines: MangaDex,
@@ -154,6 +159,31 @@ export function SettingsView() {
         </Section>
       </div>
     </>
+  );
+}
+
+/** Shown only when this deployment asks for a password. */
+function AccessSection() {
+  const router = useRouter();
+  const { data } = useSWR<{ enabled: boolean }>("/api/access", apiGet, { revalidateOnFocus: false });
+  const [signingOut, setSigningOut] = useState(false);
+  if (!data?.enabled) return null;
+
+  const signOut = async () => {
+    setSigningOut(true);
+    await fetch("/api/access", { method: "DELETE" }).catch(() => null);
+    router.replace("/login");
+    router.refresh();
+  };
+
+  return (
+    <Section title="Access" description="This deployment is protected by a password. Your library stays in this browser after you sign out.">
+      <div>
+        <Button icon={<LogOut aria-hidden className="size-4" />} loading={signingOut} onClick={signOut}>
+          Sign out
+        </Button>
+      </div>
+    </Section>
   );
 }
 

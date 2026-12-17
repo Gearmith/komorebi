@@ -29,7 +29,7 @@ export function jsonResponse(body: unknown, cacheSeconds: number): Response {
   });
 }
 
-/** Runs a route handler and turns known failures into error responses. */
+/** Runs a route handler and turns expected failures into error responses. */
 export async function handle(run: () => Promise<Response>): Promise<Response> {
   try {
     return await run();
@@ -37,8 +37,9 @@ export async function handle(run: () => Promise<Response>): Promise<Response> {
     if (error instanceof BadRequestError) return errorResponse("bad-request", error.message);
     if (error instanceof UnsafeUrlError) return errorResponse("unsafe-url", error.message);
     if (error instanceof SourceError) return errorResponse(error.kind, error.message);
-    console.error("Unexpected API failure", error);
-    return errorResponse("network", "Unexpected error while reading the source");
+    // Anything else is a bug or a framework signal (Next.js throws to mark a
+    // route as dynamic during the build); it must not be swallowed here.
+    throw error;
   }
 }
 
