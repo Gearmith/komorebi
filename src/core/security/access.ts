@@ -49,14 +49,27 @@ export async function passwordMatches(candidate: string, password: string): Prom
   return constantTimeEqual(candidateDigest, passwordDigest);
 }
 
+/** Stand-in origin for resolving a path the way a browser will. */
+const APP_ORIGIN = "http://komorebi.invalid";
+
 /**
  * Where to go after signing in. Only paths inside the app are accepted, so a
  * crafted link cannot send the reader to another site.
+ *
+ * The value is resolved like a browser resolves it, not matched as text:
+ * browsers drop tabs and line breaks and read a backslash as `/`, so "/\t/host"
+ * becomes "//host", another site.
  */
 export function safeNextPath(next: string | null | undefined): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return "/";
-  if (next === LOGIN_PATH || next.startsWith(`${LOGIN_PATH}?`)) return "/";
-  return next;
+  if (!next || !next.startsWith("/")) return "/";
+  let url: URL;
+  try {
+    url = new URL(next, APP_ORIGIN);
+  } catch {
+    return "/";
+  }
+  if (url.origin !== APP_ORIGIN || url.pathname === LOGIN_PATH) return "/";
+  return url.pathname + url.search + url.hash;
 }
 
 export type AccessDecision = "allow" | "login" | "unauthorized" | "setup-required";

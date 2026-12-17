@@ -48,6 +48,20 @@ describe("safeNextPath", () => {
   );
 });
 
+describe("safeNextPath against disguised external addresses", () => {
+  // Browsers drop tabs and line breaks while parsing a URL, which turns "/\t/host" into "//host".
+  it.each(["/\t/evil.example", "/\n/evil.example", "/\r/evil.example", "/\t\\evil.example"])("never leaves the app for %j", (next) => {
+    const origin = "https://komorebi.test";
+
+    expect(new URL(safeNextPath(next), origin).origin).toBe(origin);
+    expect(safeNextPath(next)).toBe("/");
+  });
+
+  it("keeps the query and the fragment of an inner path", () => {
+    expect(safeNextPath("/read?s=1&m=a&c=b#page-3")).toBe("/read?s=1&m=a&c=b#page-3");
+  });
+});
+
 describe("decideAccess", () => {
   const base = { password: "correct horse", onVercel: false, pathname: "/", hasValidToken: false };
 

@@ -44,14 +44,24 @@ export function parsePublicHttpUrl(input: string): URL {
   return url;
 }
 
+/** A URL that may be requested, with the addresses its connection must use. */
+export interface PublicTarget {
+  url: URL;
+  /** Addresses that passed the check. Connecting anywhere else skips the check. */
+  addresses: string[];
+}
+
 /**
  * Validates a URL like {@link parsePublicHttpUrl} and also resolves its host,
- * rejecting names that point to a private address (DNS rebinding).
+ * rejecting names that point to a private address.
+ *
+ * The caller must connect to the returned addresses and must not resolve the
+ * name again: a second lookup can answer differently (DNS rebinding).
  */
-export async function assertPublicUrl(input: string, resolve: HostResolver = resolveHost): Promise<URL> {
+export async function resolvePublicTarget(input: string, resolve: HostResolver = resolveHost): Promise<PublicTarget> {
   const url = parsePublicHttpUrl(input);
   const host = bareHostname(url);
-  if (isIP(host)) return url;
+  if (isIP(host)) return { url, addresses: [host] };
 
   let addresses: string[];
   try {
@@ -62,7 +72,12 @@ export async function assertPublicUrl(input: string, resolve: HostResolver = res
   if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
     throw new UnsafeUrlError("The host resolves to a private network address");
   }
-  return url;
+  return { url, addresses };
+}
+
+/** Like {@link resolvePublicTarget}, for callers that only need the verdict. */
+export async function assertPublicUrl(input: string, resolve: HostResolver = resolveHost): Promise<URL> {
+  return (await resolvePublicTarget(input, resolve)).url;
 }
 
 async function resolveHost(hostname: string): Promise<string[]> {
@@ -99,15 +114,31 @@ function isPrivateIpv4([a, b, c]: number[]): boolean {
 function isPrivateIpv6(address: string): boolean {
   const groups = expandIpv6(address);
   if (!groups) return true;
-  const isMappedIpv4 = groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff;
-  if (isMappedIpv4) {
-    return isPrivateIpv4([groups[6] >> 8, groups[6] & 0xff, groups[7] >> 8, groups[7] & 0xff]);
+
+  // Forms that carry an IPv4 address are judged by that address.
+  const embeddedIpv4 = embeddedIpv4Groups(groups);
+  if (embeddedIpv4) {
+    const [high, low] = embeddedIpv4;
+    return isPrivateIpv4([high >> 8, high & 0xff, low >> 8, low & 0xff]);
   }
+
   const isUnspecifiedOrLoopback = groups.slice(0, 7).every((group) => group === 0) && groups[7] <= 1;
   const isUniqueLocal = (groups[0] & 0xfe00) === 0xfc00;
   const isLinkLocal = (groups[0] & 0xffc0) === 0xfe80;
+  const isSiteLocal = (groups[0] & 0xffc0) === 0xfec0;
   const isMulticast = (groups[0] & 0xff00) === 0xff00;
-  return isUnspecifiedOrLoopback || isUniqueLocal || isLinkLocal || isMulticast;
+  return isUnspecifiedOrLoopback || isUniqueLocal || isLinkLocal || isSiteLocal || isMulticast;
+}
+
+/** The two groups holding an IPv4 address inside an IPv6 one, when the form has one. */
+function embeddedIpv4Groups(groups: number[]): [number, number] | null {
+  const leadingZeros = (count: number) => groups.slice(0, count).every((group) => group === 0);
+  const isMapped = leadingZeros(5) && groups[5] === 0xffff; // ::ffff:a.b.c.d
+  const isCompatible = leadingZeros(6) && (groups[6] !== 0 || groups[7] > 1); // ::a.b.c.d (deprecated)
+  const isNat64 = groups[0] === 0x64 && groups[1] === 0xff9b && groups.slice(2, 6).every((group) => group === 0); // 64:ff9b::/96
+  if (isMapped || isCompatible || isNat64) return [groups[6], groups[7]];
+  if (groups[0] === 0x2002) return [groups[1], groups[2]]; // 6to4, 2002:a.b.c.d::/48
+  return null;
 }
 
 /** Expands an IPv6 address into its eight 16-bit groups. */

@@ -1,4 +1,5 @@
-import { assertPublicUrl, UnsafeUrlError } from "../security/safe-url";
+import { resolvePublicTarget, UnsafeUrlError, type PublicTarget } from "../security/safe-url";
+import { pinnedFetch } from "./pinned-fetch";
 import { SourceError } from "./types";
 
 export const BROWSER_USER_AGENT =
@@ -24,8 +25,8 @@ export interface RequestOptions {
 
 /**
  * Requests a public URL the way a browser would. Every hop, redirects
- * included, is validated against private network addresses before it is
- * fetched. Network failures are retried once.
+ * included, is validated against private network addresses, and the
+ * connection goes to the validated address. Network failures are retried once.
  *
  * @throws {SourceError} classified as `unsafe-url`, `timeout` or `network`.
  */
@@ -45,14 +46,13 @@ async function requestOnce(url: string, options: RequestOptions): Promise<Respon
   let body = options.body;
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const target = await toPublicUrl(currentUrl);
+    const { url: target, addresses } = await toPublicTarget(currentUrl);
     let response: Response;
     try {
-      response = await fetch(target, {
+      response = await pinnedFetch(target, addresses, {
         method,
         body,
         signal,
-        redirect: "manual",
         headers: {
           "User-Agent": BROWSER_USER_AGENT,
           Accept: "*/*",
@@ -79,9 +79,9 @@ async function requestOnce(url: string, options: RequestOptions): Promise<Respon
   throw new SourceError("network", "The source redirected too many times");
 }
 
-async function toPublicUrl(url: string): Promise<URL> {
+async function toPublicTarget(url: string): Promise<PublicTarget> {
   try {
-    return await assertPublicUrl(url);
+    return await resolvePublicTarget(url);
   } catch (error) {
     if (error instanceof UnsafeUrlError) throw new SourceError("unsafe-url", error.message);
     throw error;
