@@ -57,6 +57,27 @@ describe("safeNextPath against disguised external addresses", () => {
     expect(safeNextPath(next)).toBe("/");
   });
 
+  // Removing a dot segment can leave a path that starts with "//".
+  it.each([
+    "/.//evil.example",
+    "/..//evil.example",
+    "/a/..//evil.example",
+    "/%2e//evil.example",
+    "/./\\evil.example",
+    "/.\\/evil.example",
+    "/login/..//evil.example",
+    "/.//\t/evil.example",
+  ])("never leaves the app for %j", (next) => {
+    const origin = "https://komorebi.test";
+
+    expect(new URL(safeNextPath(next), `${origin}/login`).origin).toBe(origin);
+    expect(safeNextPath(next)).toBe("/");
+  });
+
+  it("normalizes dot segments of an inner path", () => {
+    expect(safeNextPath("/a/../manga?s=1")).toBe("/manga?s=1");
+  });
+
   it("keeps the query and the fragment of an inner path", () => {
     expect(safeNextPath("/read?s=1&m=a&c=b#page-3")).toBe("/read?s=1&m=a&c=b#page-3");
   });

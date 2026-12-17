@@ -69,6 +69,8 @@ export function safeNextPath(next: string | null | undefined): string {
     return "/";
   }
   if (url.origin !== APP_ORIGIN || url.pathname === LOGIN_PATH) return "/";
+  // Removing a dot segment can leave "//host": "/.//host" is a path here but another site once returned.
+  if (url.pathname.startsWith("//")) return "/";
   return url.pathname + url.search + url.hash;
 }
 
