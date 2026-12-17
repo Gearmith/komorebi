@@ -1,0 +1,146 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { gzipSync } from "node:zlib";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { pinnedFetch, pinnedLookup } from "./pinned-fetch";
+
+interface Seen {
+  method?: string;
+  url?: string;
+  host?: string;
+  contentLength?: string;
+  body: string;
+}
+
+let server: http.Server;
+let port: number;
+let seen: Seen[] = [];
+
+beforeAll(async () => {
+  server = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (chunk) => (body += chunk));
+    req.on("end", () => {
+      seen.push({ method: req.method, url: req.url, host: req.headers.host, contentLength: req.headers["content-length"], body });
+      if (req.url === "/gzip") {
+        const payload = gzipSync("compressed text");
+        res.writeHead(200, { "Content-Type": "text/plain", "Content-Encoding": "gzip", "Content-Length": payload.length }).end(payload);
+      } else if (req.url === "/redirect") {
+        res.writeHead(302, { Location: "/elsewhere" }).end();
+      } else if (req.url === "/empty") {
+        res.writeHead(204).end();
+      } else if (req.url === "/slow") {
+        // Never answers; the caller must give up.
+      } else {
+        res.writeHead(200, { "Content-Type": "text/plain", "X-Probe": "yes" }).end("plain text");
+      }
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  port = (server.address() as AddressInfo).port;
+});
+
+afterAll(() => {
+  server.closeAllConnections();
+  server.close();
+});
+
+// `.test` names never resolve, so a response proves the given address was used.
+const target = (path: string) => new URL(`http://pinned.test:${port}${path}`);
+const init = (overrides: Partial<Parameters<typeof pinnedFetch>[2]> = {}) => ({
+  method: "GET" as const,
+  headers: {},
+  signal: AbortSignal.timeout(3000),
+  ...overrides,
+});
+
+describe("pinnedLookup", () => {
+  it("answers any host name with the validated addresses only", () => {
+    const lookup = pinnedLookup(["93.184.216.34", "2606:2800:220:1::1"]);
+    const calls: unknown[][] = [];
+
+    lookup("anything.example", { all: true }, (...args: unknown[]) => calls.push(args));
+    lookup("anything.example", {}, (...args: unknown[]) => calls.push(args));
+
+    expect(calls[0]).toEqual([
+      null,
+      [
+        { address: "93.184.216.34", family: 4 },
+        { address: "2606:2800:220:1::1", family: 6 },
+      ],
+    ]);
+    expect(calls[1]).toEqual([null, "93.184.216.34", 4]);
+  });
+});
+
+describe("pinnedFetch", () => {
+  it("connects to the given address and keeps the host name in the request", async () => {
+    seen = [];
+    const response = await pinnedFetch(target("/hello?x=1"), ["127.0.0.1"], init());
+
+    expect(response.status).toBe(200);
+    expect(response.ok).toBe(true);
+    expect(response.headers.get("x-probe")).toBe("yes");
+    expect(await response.text()).toBe("plain text");
+    expect(seen).toEqual([{ method: "GET", url: "/hello?x=1", host: `pinned.test:${port}`, contentLength: undefined, body: "" }]);
+  });
+
+  it("decodes a compressed body and drops the headers that described the compressed form", async () => {
+    const response = await pinnedFetch(target("/gzip"), ["127.0.0.1"], init());
+
+    expect(await response.text()).toBe("compressed text");
+    expect(response.headers.get("content-encoding")).toBeNull();
+    expect(response.headers.get("content-length")).toBeNull();
+  });
+
+  it("returns a redirect instead of following it", async () => {
+    seen = [];
+    const response = await pinnedFetch(target("/redirect"), ["127.0.0.1"], init());
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/elsewhere");
+    expect(seen.map((request) => request.url)).toEqual(["/redirect"]);
+  });
+
+  it("returns a response without a body", async () => {
+    const response = await pinnedFetch(target("/empty"), ["127.0.0.1"], init());
+
+    expect(response.status).toBe(204);
+    expect(response.body).toBeNull();
+  });
+
+  it("sends a body with its length", async () => {
+    seen = [];
+    const response = await pinnedFetch(target("/form"), ["127.0.0.1"], init({ method: "POST", body: "título=ñ", headers: { "Content-Type": "application/x-www-form-urlencoded" } }));
+
+    expect(response.status).toBe(200);
+    expect(seen[0]).toMatchObject({ method: "POST", body: "título=ñ", contentLength: String(Buffer.byteLength("título=ñ")) });
+  });
+
+  it("declares an empty body on a POST without one", async () => {
+    seen = [];
+    await pinnedFetch(target("/form"), ["127.0.0.1"], init({ method: "POST" }));
+
+    expect(seen[0]).toMatchObject({ method: "POST", body: "", contentLength: "0" });
+  });
+
+  it("gives up on an address that never accepts the connection", async () => {
+    // TEST-NET-1 is routed nowhere, like the block addresses some DNS filters answer with.
+    const started = Date.now();
+    const attempt = pinnedFetch(target("/hello"), ["192.0.2.1"], init({ connectTimeoutMs: 200, signal: AbortSignal.timeout(5000) }));
+
+    await expect(attempt).rejects.toThrow(/connect/i);
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  it("does not count a slow answer as a failed connection", async () => {
+    const response = await pinnedFetch(target("/hello"), ["127.0.0.1"], init({ connectTimeoutMs: 200 }));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(await response.text()).toBe("plain text");
+  });
+
+  it("rejects when the signal aborts before an answer", async () => {
+    await expect(pinnedFetch(target("/slow"), ["127.0.0.1"], init({ signal: AbortSignal.timeout(150) }))).rejects.toThrow();
+  });
+});

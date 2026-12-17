@@ -1,0 +1,92 @@
+# Komorebi
+
+A calm, personal manga reader that runs on Vercel alone. It lists the sources of Keiyoushi-format repositories, reads the ones it has an engine for, and remembers your favorites and the page you were on.
+
+## Quick path
+
+1. Install and start it:
+
+   ```bash
+   npm install
+   npm run dev
+   ```
+
+2. Open <http://localhost:3000>.
+3. Go to **Sources → Repositories** and choose **Use the Keiyoushi repository**.
+4. In **Catalog**, add a source (for example InManga or MangaDex). It is tested before it is added.
+5. Go to **Discover**, open a manga and start reading.
+
+Requires Node.js 20.9 or newer.
+
+## Deploy to Vercel
+
+1. Push this repository to GitHub and import it in Vercel (or run `npx vercel`).
+2. In the Vercel project, add the environment variable `KOMOREBI_PASSWORD` with a long passphrase.
+3. Deploy. Open the site and sign in with that passphrase.
+
+The password is required on Vercel: without it the app answers `503` and explains what to set. A public deployment would otherwise be an open image and scraping proxy that anyone could use on your quota. Locally, the password is optional.
+
+To use it on an iPhone, open the deployed site in Safari and choose **Share → Add to Home Screen**.
+
+## What it can and cannot read
+
+Repository sources are Android extensions (Kotlin APKs). A website cannot run them, so Komorebi reads sites with its own engines:
+
+| Engine | Reads |
+|--------|-------|
+| MangaDex | mangadex.org, in the language of the source you add |
+| InManga | inmanga.com |
+| Madara | Sites built on the Madara WordPress theme |
+| MangaThemesia | Sites built on the MangaThemesia / MangaReader theme |
+
+When you add a source, Komorebi lists its manga, lists a manga's chapters and reads one chapter. Only a source that passes is installed; the others are marked in the catalog with the reason.
+
+Limits you should expect:
+
+- **Most catalog sources are not readable yet.** A probe of the 215 Spanish sites in the Keiyoushi index (2026-12-16) found 20 Madara-like sites, 12 MangaThemesia-like sites and 26 sites behind a bot challenge. The rest need an engine of their own.
+- **Some sites block servers.** Sites behind Cloudflare challenges reject requests from Vercel. They are marked "Blocked by the site".
+- **Theme sites vary.** A site can customize its theme enough that some manga or chapters fail while others work.
+- **Vercel Hobby quota.** Every cover and page goes through the image proxy and counts toward your data transfer.
+
+## Your data
+
+Favorites, reading progress and installed sources are stored in the browser (`localStorage`). Nothing is stored on the server.
+
+- Each browser and device has its own library.
+- **Settings → Export library** saves a JSON file; **Import library** loads it on another device.
+- Clearing the browser's site data removes the library. Export first.
+
+## How it is built
+
+| Path | Responsibility |
+|------|----------------|
+| `src/core/catalog` | Decodes the repository `index.pb` (gzip protobuf) |
+| `src/core/engines` | The `SourceEngine` port, one file per engine, engine detection, the safe HTTP client |
+| `src/core/library` | Favorites, progress and sources as pure functions over an immutable state |
+| `src/core/security` | URL safety checks (no private network addresses) and the access gate |
+| `src/app/api` | Route handlers: repository, source (browse, search, manga, pages, detect), image proxy, access |
+| `src/features` | One folder per screen: library, discover, sources, manga, reader, settings, access |
+| `src/components` | Shared UI: shell, buttons, fields, feedback, manga cards |
+| `src/proxy.ts` | Runs the access gate before every page and API route |
+
+`src/core` has no React or Next.js code and is covered by unit tests.
+
+### Add an engine
+
+1. Create `src/core/engines/<name>.ts` that exports a `SourceEngine` (see `types.ts`). Keep the parsing in exported pure functions and test them with small HTML or JSON fixtures.
+2. Add its id to `ENGINE_IDS` in `types.ts` and register it in `registry.ts`.
+3. Teach `detect.ts` to recognize the site: by host name in `KNOWN_HOSTS`, or by markup in `engineFromHtml`.
+4. Add its label to `ENGINE_LABELS` in `src/features/sources/InstalledPanel.tsx`.
+
+## Checks
+
+```bash
+npm test          # unit tests (Vitest)
+npm run lint      # ESLint
+npm run typecheck # TypeScript
+npm run build     # production build
+```
+
+## Design
+
+Warm minimalism: paper-toned neutrals, one terracotta accent, a serif display face (Fraunces) with a sans body (DM Sans), soft radii and almost no shadow. Tokens live in `src/app/globals.css`, for light and dark themes. The reader is always dark.
