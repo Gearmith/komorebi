@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  mangadexFeedQuery,
   mangadexLanguage,
+  mangadexListQuery,
   parseMangadexChapters,
   parseMangadexDetail,
   parseMangadexList,
@@ -113,5 +115,23 @@ describe("parseMangadexPages", () => {
 
   it("fails when the chapter has no pages", () => {
     expect(() => parseMangadexPages({ baseUrl: "https://node.example", chapter: { hash: "abc", data: [] } })).toThrow(/no pages/i);
+  });
+});
+
+describe("MangaDex language filter", () => {
+  it("asks for the language of the source", () => {
+    expect(mangadexListQuery("es", 1).getAll("availableTranslatedLanguage[]")).toEqual(["es"]);
+    expect(mangadexFeedQuery("es", 0).getAll("translatedLanguage[]")).toEqual(["es"]);
+  });
+
+  it("sends no language filter for the multi-language source", () => {
+    // The catalog lists MangaDex with language "all"; the API answers 400 to that value.
+    expect(mangadexListQuery("all", 1).has("availableTranslatedLanguage[]")).toBe(false);
+    expect(mangadexFeedQuery("all", 0).has("translatedLanguage[]")).toBe(false);
+  });
+
+  it("pages lists and feeds by offset", () => {
+    expect(mangadexListQuery("es", 3).get("offset")).toBe(String(2 * Number(mangadexListQuery("es", 1).get("limit"))));
+    expect(mangadexFeedQuery("es", 0).get("offset")).toBe("0");
   });
 });

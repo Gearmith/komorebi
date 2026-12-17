@@ -142,12 +142,28 @@ function api<T>(path: string): Promise<T> {
   return getJson<T>(`${API}${path}`, { headers: { "User-Agent": APP_USER_AGENT } });
 }
 
-function listQuery(lang: string, page: number): URLSearchParams {
+/** Language of the catalog entry that reads MangaDex in every language. */
+const ALL_LANGUAGES = "all";
+
+/** Query shared by the manga lists. `lang` is a MangaDex language code. */
+export function mangadexListQuery(lang: string, page: number): URLSearchParams {
   const query = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String((page - 1) * PAGE_SIZE) });
   query.append("includes[]", "cover_art");
-  query.append("availableTranslatedLanguage[]", lang);
+  // The API has no "all" value: no filter means every language.
+  if (lang !== ALL_LANGUAGES) query.append("availableTranslatedLanguage[]", lang);
   query.append("hasAvailableChapters", "true");
   for (const rating of CONTENT_RATINGS) query.append("contentRating[]", rating);
+  return query;
+}
+
+/** Query for one page of a manga's chapter feed. `feedPage` starts at 0. */
+export function mangadexFeedQuery(lang: string, feedPage: number): URLSearchParams {
+  const query = new URLSearchParams({ limit: String(FEED_PAGE_SIZE), offset: String(feedPage * FEED_PAGE_SIZE) });
+  if (lang !== ALL_LANGUAGES) query.append("translatedLanguage[]", lang);
+  query.append("order[volume]", "desc");
+  query.append("order[chapter]", "desc");
+  query.append("includes[]", "scanlation_group");
+  for (const rating of [...CONTENT_RATINGS, "pornographic"]) query.append("contentRating[]", rating);
   return query;
 }
 
@@ -159,14 +175,14 @@ export const mangadexEngine: SourceEngine = {
 
   async browse(source: SourceContext, kind: BrowseKind, page: number) {
     const lang = mangadexLanguage(source.lang);
-    const query = listQuery(lang, page);
+    const query = mangadexListQuery(lang, page);
     query.append(kind === "popular" ? "order[followedCount]" : "order[latestUploadedChapter]", "desc");
     return parseMangadexList(await api<MangaListResponse>(`/manga?${query}`), lang);
   },
 
   async search(source, text, page) {
     const lang = mangadexLanguage(source.lang);
-    const query = listQuery(lang, page);
+    const query = mangadexListQuery(lang, page);
     query.append("title", text);
     query.append("order[relevance]", "desc");
     return parseMangadexList(await api<MangaListResponse>(`/manga?${query}`), lang);
@@ -180,13 +196,7 @@ export const mangadexEngine: SourceEngine = {
   async chapters(source, mangaId) {
     const chapters: Chapter[] = [];
     for (let page = 0; page < MAX_FEED_PAGES; page++) {
-      const query = new URLSearchParams({ limit: String(FEED_PAGE_SIZE), offset: String(page * FEED_PAGE_SIZE) });
-      query.append("translatedLanguage[]", mangadexLanguage(source.lang));
-      query.append("order[volume]", "desc");
-      query.append("order[chapter]", "desc");
-      query.append("includes[]", "scanlation_group");
-      for (const rating of [...CONTENT_RATINGS, "pornographic"]) query.append("contentRating[]", rating);
-
+      const query = mangadexFeedQuery(mangadexLanguage(source.lang), page);
       const feed = await api<ChapterFeedResponse>(`/manga/${encodeURIComponent(mangaId)}/feed?${query}`);
       chapters.push(...parseMangadexChapters(feed));
       if ((page + 1) * FEED_PAGE_SIZE >= (feed.total ?? 0)) break;
