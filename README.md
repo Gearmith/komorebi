@@ -38,6 +38,7 @@ Repository sources are Android extensions (Kotlin APKs). A website cannot run th
 |--------|-------|
 | MangaDex | mangadex.org, in the language of the source you add |
 | InManga | inmanga.com |
+| MangaOni | manga-oni.com |
 | Madara | Sites built on the Madara WordPress theme |
 | MangaThemesia | Sites built on the MangaThemesia / MangaReader theme |
 
@@ -46,7 +47,7 @@ When you add a source, Komorebi lists its manga, lists a manga's chapters and re
 Limits you should expect:
 
 - **Most catalog sources are not readable yet.** A probe of the 215 Spanish sites in the Keiyoushi index (2026-12-16) found 20 Madara-like sites, 12 MangaThemesia-like sites and 26 sites behind a bot challenge. The rest need an engine of their own.
-- **Some sites block servers.** Sites behind Cloudflare challenges reject requests from Vercel. They are marked "Blocked by the site".
+- **Some sites block servers.** Sites behind Cloudflare challenges reject requests from Vercel. They are marked "Blocked by the site". InManga is one of them (checked 2026-12-17 from the default region and from `gru1`): it reads from a home connection and not from Vercel. MangaOni, NovelCool and LeerCapitulo answered Vercel on the same day.
 - **Theme sites vary.** A site can customize its theme enough that some manga or chapters fail while others work.
 - **Vercel Hobby quota.** Every cover and page goes through the image proxy and counts toward your data transfer.
 

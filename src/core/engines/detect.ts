@@ -6,6 +6,7 @@ import { SourceError } from "./types";
 const KNOWN_HOSTS: Record<string, EngineId> = {
   "mangadex.org": "mangadex",
   "inmanga.com": "inmanga",
+  "manga-oni.com": "mangaoni",
 };
 
 const MADARA_MARKERS = /wp-content\/themes\/madara|wp-manga-|madara-js|manga_get_chapters/i;
