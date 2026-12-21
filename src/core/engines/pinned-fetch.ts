@@ -18,6 +18,8 @@ export interface PinnedRequestInit {
   signal: AbortSignal;
   /** How long the connection (TCP and TLS) may take. Defaults to {@link CONNECT_TIMEOUT_MS}. */
   connectTimeoutMs?: number;
+  /** Opens a new connection instead of reusing one. */
+  freshConnection?: boolean;
 }
 
 /*
@@ -39,6 +41,35 @@ export function attemptTimeoutMs(connectTimeoutMs: number, addressCount: number)
   const share = Math.floor(connectTimeoutMs / Math.max(addressCount, 1));
   return Math.min(connectTimeoutMs, Math.max(MIN_ATTEMPT_MS, share));
 }
+
+/** How long an idle connection waits for another request to the same site. */
+const IDLE_CONNECTION_MS = 4_000;
+
+/*
+ * Connections are reused: a page of covers asks one site for dozens of images,
+ * and a new TLS handshake for each doubles its time. An open connection stays
+ * on the address it was made to, and the pool key holds the addresses, so a
+ * request only reuses a connection to an address allowed for it.
+ */
+class PinnedHttpAgent extends http.Agent {
+  override getName(options?: PinnedOptions): string {
+    return `${super.getName(options)}:${options?.pinnedTo ?? ""}`;
+  }
+}
+class PinnedHttpsAgent extends https.Agent {
+  override getName(options?: PinnedOptions): string {
+    return `${super.getName(options)}:${options?.pinnedTo ?? ""}`;
+  }
+}
+type PinnedOptions = https.RequestOptions & {
+  /** Allowed addresses, as part of the pool key. */
+  pinnedTo?: string;
+  // Belongs to the socket; the request passes it on, its type does not list it.
+  autoSelectFamilyAttemptTimeout?: number;
+};
+const POOL = { keepAlive: true, timeout: IDLE_CONNECTION_MS, maxFreeSockets: 16 };
+const httpAgent = new PinnedHttpAgent(POOL);
+const httpsAgent = new PinnedHttpsAgent(POOL);
 
 /** Statuses that never carry a body; `Response` refuses one for them. */
 const NULL_BODY_STATUSES = new Set([204, 205, 304]);
@@ -62,8 +93,7 @@ export function pinnedFetch(url: URL, addresses: string[], init: PinnedRequestIn
   return new Promise((resolve, reject) => {
     const connectTimeoutMs = init.connectTimeoutMs ?? CONNECT_TIMEOUT_MS;
     const transport = url.protocol === "https:" ? https : http;
-    // `autoSelectFamilyAttemptTimeout` belongs to the socket; the request passes it on, its type does not list it.
-    const options: https.RequestOptions & { autoSelectFamilyAttemptTimeout: number } = {
+    const options: PinnedOptions = {
       method: init.method,
       headers: {
         ...init.headers,
@@ -73,8 +103,8 @@ export function pinnedFetch(url: URL, addresses: string[], init: PinnedRequestIn
       lookup: pinnedLookup(addresses),
       autoSelectFamilyAttemptTimeout: attemptTimeoutMs(connectTimeoutMs, addresses.length),
       signal: init.signal,
-      // One connection per request: a pooled socket could outlive the check that allowed it.
-      agent: false,
+      agent: init.freshConnection ? false : url.protocol === "https:" ? httpsAgent : httpAgent,
+      pinnedTo: [...addresses].sort().join(","),
     };
     const outgoing = transport.request(url, options, (incoming) => {
       try {
@@ -89,6 +119,7 @@ export function pinnedFetch(url: URL, addresses: string[], init: PinnedRequestIn
       reject(error.message ? error : new Error(`connection failed (${error.code ?? error.name})`, { cause: error })),
     );
     outgoing.on("socket", (socket) => {
+      if (outgoing.reusedSocket) return;
       const connectTimer = setTimeout(
         () => outgoing.destroy(new Error(`connect timeout (${addresses.join(", ")})`)),
         connectTimeoutMs,

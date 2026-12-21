@@ -33,6 +33,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  // Build assets carry no private data and must load on the login page.
-  matcher: ["/((?!_next/static|_next/image).*)"],
+  // Build assets, icons, launch images and the service worker carry no private
+  // data. The system requests some of them without the access cookie.
+  matcher: ["/((?!_next/static|_next/image|icons/|splash/|sw\\.js$).*)"],
 };

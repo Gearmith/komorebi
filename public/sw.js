@@ -1,0 +1,77 @@
+/*
+ * Opens the app from the device. Page shells are static and carry no reader
+ * data (the library lives in localStorage), so a stored shell is shown at once
+ * and refreshed in the background for the next visit.
+ */
+const SHELLS = "komorebi-shells-v1";
+const ASSETS = "komorebi-assets-v1";
+const SHELL_PATHS = ["/", "/discover", "/sources", "/settings", "/manga", "/read"];
+const ASSET_PREFIX = "/_next/static/";
+/** A few deployments' worth of files; the oldest ones go first. */
+const MAX_ASSETS = 160;
+
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  event.waitUntil(storeMissingShells());
+});
+
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+// The app asks for this once signed in: before that, every page is a redirect.
+self.addEventListener("message", (event) => {
+  if (event.data === "store-shells") event.waitUntil(storeMissingShells());
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+
+  if (url.pathname.startsWith(ASSET_PREFIX)) event.respondWith(asset(request));
+  else if (request.mode === "navigate" && SHELL_PATHS.includes(url.pathname)) event.respondWith(page(event, url.pathname));
+});
+
+async function page(event, path) {
+  const stored = await caches.match(path, { cacheName: SHELLS, ignoreVary: true });
+  const refresh = refreshShell(path).catch(() => undefined);
+  event.waitUntil(refresh);
+  return stored ?? fetch(event.request);
+}
+
+/** Build files have a content hash in their name, so a stored one never goes stale. */
+async function asset(request) {
+  const stored = await caches.match(request.url, { cacheName: ASSETS, ignoreVary: true });
+  if (stored) return stored;
+  const response = await fetch(request);
+  if (response.ok) {
+    const copy = response.clone();
+    const cache = await caches.open(ASSETS);
+    await cache.put(request.url, copy).catch(() => undefined);
+  }
+  return response;
+}
+
+async function storeMissingShells() {
+  const cache = await caches.open(SHELLS);
+  for (const path of SHELL_PATHS) {
+    if (!(await cache.match(path, { ignoreVary: true }))) await refreshShell(path).catch(() => undefined);
+  }
+}
+
+async function refreshShell(path) {
+  const response = await fetch(path, { redirect: "manual", cache: "no-cache", credentials: "same-origin" });
+  // A redirect means the session ended: stop opening the app from the device.
+  if (response.type === "opaqueredirect") return void (await caches.delete(SHELLS));
+  if (!response.ok) return;
+
+  // The shell is stored after its files, so a stored one can always start.
+  const html = await response.clone().text();
+  const assets = await caches.open(ASSETS);
+  const files = new Set(html.match(/\/_next\/static\/[^"'\\\s)<>]+/g));
+  await Promise.all([...files].map(async (file) => (await assets.match(file, { ignoreVary: true })) ?? assets.add(file)));
+  await (await caches.open(SHELLS)).put(path, response);
+
+  const stored = await assets.keys();
+  const oldest = stored.slice(0, Math.max(0, stored.length - MAX_ASSETS));
+  await Promise.all(oldest.filter((request) => !files.has(new URL(request.url).pathname)).map((request) => assets.delete(request)));
+}

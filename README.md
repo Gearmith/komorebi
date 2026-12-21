@@ -28,7 +28,7 @@ The password is required on Vercel: without it the app answers `503` and explain
 
 The functions run in the `gru1` region (São Paulo), set in `vercel.json`. Some sites answer servers differently depending on where the request comes from; change the region there to try another one. The Hobby plan allows one region.
 
-To use it on an iPhone, open the deployed site in Safari and choose **Share → Add to Home Screen**.
+To use it on an iPhone, open the deployed site in Safari and choose **Share → Add to Home Screen**. iOS picks up the launch image and the icon only when the app is added: remove it and add it again after a change to them. Export your library first (**Settings → Export library**), because iOS can delete the app's data with it.
 
 ## What it can and cannot read
 
@@ -57,6 +57,7 @@ Favorites, reading progress and installed sources are stored in the browser (`lo
 
 - Each browser and device has its own library.
 - **Settings → Export library** saves a JSON file; **Import library** loads it on another device.
+- Page shells, covers and the last answers of your sources are also kept on the device, so the app opens at once and shows manga you already opened without a connection. Signing out removes the shells and the answers.
 - Clearing the browser's site data removes the library. Export first.
 
 ## How it is built
@@ -71,6 +72,9 @@ Favorites, reading progress and installed sources are stored in the browser (`lo
 | `src/features` | One folder per screen: library, discover, sources, manga, reader, settings, access |
 | `src/components` | Shared UI: shell, buttons, fields, feedback, manga cards |
 | `src/proxy.ts` | Runs the access gate before every page and API route |
+| `public/sw.js` | Service worker: opens the app from the device and refreshes it in the background |
+| `src/core/navigation` | Pages visited in the tab, so Back goes to the parent page and never into the reader |
+| `src/core/brand` | Launch images and icons, drawn at build time |
 
 `src/core` has no React or Next.js code and is covered by unit tests.
 

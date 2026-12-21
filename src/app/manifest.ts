@@ -1,3 +1,4 @@
+import { APP_ICONS, LAUNCH_BACKGROUND } from "@/core/brand/launch-screens";
 import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
@@ -5,13 +6,14 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Komorebi",
     short_name: "Komorebi",
     description: "A calm, personal manga reader.",
+    id: "/",
     start_url: "/",
     display: "standalone",
-    background_color: "#faf6f0",
-    theme_color: "#faf6f0",
+    background_color: LAUNCH_BACKGROUND.light,
+    theme_color: LAUNCH_BACKGROUND.light,
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
-      { src: "/apple-icon", sizes: "180x180", type: "image/png" },
+      ...APP_ICONS.map(({ name, size, purpose }) => ({ src: `/icons/${name}`, sizes: `${size}x${size}`, type: "image/png", purpose })),
     ],
   };
 }

@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
+import { BackLink } from "@/components/shell/BackLink";
 import { ArrowLeft, ChevronLeft, ChevronRight, ImageOff } from "lucide-react";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import type { Chapter } from "@/core/engines/types";
@@ -16,8 +17,8 @@ import { mangaHref, readerHref } from "@/lib/routes";
 const HIDE_CONTROLS_AFTER_PX = 12;
 /** Scrolling caused by the page slider must not hide the controls being used. */
 const SLIDER_SCROLL_GRACE_MS = 800;
-/** Pages around the starting page load at once; the rest load as they approach. */
-const EAGER_PAGES_AROUND_START = 2;
+/** Pages requested ahead of the one in view, so they are there when the reader arrives. */
+const PAGES_AHEAD = 5;
 
 interface ChapterReaderProps {
   /** What the library stores about the manga; `null` until it is known. */
@@ -47,10 +48,12 @@ export function ChapterReader({
   previousChapter,
 }: ChapterReaderProps) {
   const lastPage = pages.length - 1;
-  const [initialPage] = useState(() => {
-    const saved = findProgress(getLibrary(), mangaRef);
+  const { sourceKey, mangaId } = mangaRef;
+  const savedPage = useCallback(() => {
+    const saved = findProgress(getLibrary(), { sourceKey, mangaId });
     return saved?.chapterId === chapterId ? Math.min(saved.page, lastPage) : 0;
-  });
+  }, [sourceKey, mangaId, chapterId, lastPage]);
+  const [initialPage] = useState(savedPage);
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [controlsVisible, setControlsVisible] = useState(true);
   const pageElements = useRef<(HTMLDivElement | null)[]>([]);
@@ -61,9 +64,11 @@ export function ChapterReader({
   }, []);
 
   // Start where the reader left off (or at the top of a new chapter), then
-  // follow the page that crosses the middle of the screen.
+  // follow the page that crosses the middle of the screen. The router keeps a
+  // chapter alive after leaving it, so the page is read again on every return.
   useEffect(() => {
-    if (initialPage > 0) pageElements.current[initialPage]?.scrollIntoView({ block: "start" });
+    const startPage = savedPage();
+    if (startPage > 0) pageElements.current[startPage]?.scrollIntoView({ block: "start" });
     else window.scrollTo(0, 0);
 
     const observer = new IntersectionObserver(
@@ -75,13 +80,12 @@ export function ChapterReader({
     );
     for (const element of pageElements.current) if (element) observer.observe(element);
     return () => observer.disconnect();
-  }, [initialPage, pages.length]);
+  }, [savedPage, pages.length]);
 
   // Remember the position on every page change, so nothing is lost if the tab closes.
   const title = manga?.title;
   const coverUrl = manga?.coverUrl;
   const mangaReferer = manga?.imageReferer;
-  const { sourceKey, mangaId } = mangaRef;
   useEffect(() => {
     if (title === undefined || coverUrl === undefined || mangaReferer === undefined) return;
     const ref = { sourceKey, mangaId };
@@ -128,14 +132,14 @@ export function ChapterReader({
     <>
       <header inert={!controlsVisible} className={cn(barClasses, "top-0 border-b border-white/10 pt-safe", !controlsVisible && "-translate-y-full")}>
         <div className="mx-auto flex max-w-3xl items-center gap-1 px-2 py-1.5">
-          <Link
+          <BackLink
             href={mangaHref(mangaRef)}
             aria-label="Back to the manga"
             title="Back to the manga"
             className="inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-200 hover:bg-white/10"
           >
             <ArrowLeft aria-hidden className="size-5" />
-          </Link>
+          </BackLink>
           <div className="min-w-0">
             <h1 className="truncate font-medium">{manga?.title ?? "Reading"}</h1>
             <p className="truncate text-sm text-reader-muted">{chapterName}</p>
@@ -151,7 +155,8 @@ export function ChapterReader({
             total={pages.length}
             url={url}
             referer={imageReferer}
-            eager={Math.abs(index - initialPage) <= EAGER_PAGES_AROUND_START}
+            eager={index >= currentPage - 1 && index <= currentPage + PAGES_AHEAD}
+            priority={index === initialPage}
             register={registerPage}
           />
         ))}
@@ -170,9 +175,9 @@ export function ChapterReader({
           ) : (
             <p className="font-display text-xl">You are up to date</p>
           )}
-          <Link href={mangaHref(mangaRef)} className={buttonClasses("ghost")}>
+          <BackLink href={mangaHref(mangaRef)} className={buttonClasses("ghost")}>
             Back to the manga
-          </Link>
+          </BackLink>
         </section>
       </main>
 
@@ -245,11 +250,13 @@ interface ReaderPageProps {
   url: string;
   referer: string;
   eager: boolean;
+  /** The page the reader is waiting for; it downloads before the others. */
+  priority: boolean;
   register: (index: number, element: HTMLDivElement | null) => void;
 }
 
 /** One page of the strip. A page that fails to load can be retried on its own. */
-const ReaderPage = memo(function ReaderPage({ index, total, url, referer, eager, register }: ReaderPageProps) {
+const ReaderPage = memo(function ReaderPage({ index, total, url, referer, eager, priority, register }: ReaderPageProps) {
   const [status, setStatus] = useState<"loading" | "loaded" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
 
@@ -276,6 +283,7 @@ const ReaderPage = memo(function ReaderPage({ index, total, url, referer, eager,
           src={`${imageProxyUrl(url, referer)}${attempt > 0 ? `&retry=${attempt}` : ""}`}
           alt={`Page ${index + 1} of ${total}`}
           loading={eager ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
           decoding="async"
           onLoad={() => setStatus("loaded")}
           onError={() => setStatus("error")}
