@@ -1,20 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import useSWR from "swr";
-import { ArrowDownUp, ArrowLeft, BookOpen, Check, ExternalLink, Heart, Puzzle } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { ArrowDownUp, ArrowLeft, BookOpen, ExternalLink, Heart, Puzzle } from "lucide-react";
 import { Cover } from "@/components/manga/Cover";
+import { BackLink } from "@/components/shell/BackLink";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Badge, EmptyState, Notice, Skeleton } from "@/components/ui/Feedback";
-import type { Chapter } from "@/core/engines/types";
-import { findProgress, isChapterRead, isFavorite, setChapterRead, toggleFavorite } from "@/core/library/library";
+import { isBrowsingPage } from "@/core/navigation/trail";
+import { findProgress, isFavorite, mangaKey, toggleFavorite } from "@/core/library/library";
 import type { InstalledSource, MangaRef } from "@/core/library/types";
 import { updateLibrary, useLibrary, useLibraryReady } from "@/features/library/store";
-import { apiGet, describeError, sourceUrl, type MangaResponse } from "@/lib/api";
+import { describeError, sourceUrl, type MangaResponse } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { readerHref } from "@/lib/routes";
+import { preloadApi, useStoredApi } from "@/lib/stored-responses";
+import { ChapterList } from "./ChapterList";
 
 export function MangaView() {
   const params = useSearchParams();
@@ -44,19 +46,21 @@ export function MangaView() {
 
 function MangaDetails({ source, mangaRef }: { source: InstalledSource; mangaRef: MangaRef }) {
   const library = useLibrary();
-  const router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const [oldestFirst, setOldestFirst] = useState(false);
-  const { data, error, isLoading, mutate } = useSWR<MangaResponse>(
-    sourceUrl("manga", source, { id: mangaRef.mangaId }),
-    apiGet,
-    { revalidateOnFocus: false, shouldRetryOnError: false },
-  );
+  const { data, error, isLoading, retry } = useStoredApi<MangaResponse>(sourceUrl("manga", source, { id: mangaRef.mangaId }));
+
+  // The main button opens this chapter: have its pages ready before the tap.
+  const startChapterId = findProgress(library, mangaRef)?.chapterId ?? data?.chapters.at(-1)?.id;
+  const startPagesUrl = data && startChapterId ? sourceUrl("pages", source, { chapter: startChapterId }) : null;
+  useEffect(() => {
+    if (startPagesUrl) preloadApi(startPagesUrl, { store: false });
+  }, [startPagesUrl]);
 
   if (isLoading) return <MangaSkeleton />;
   if (error || !data) {
     return (
-      <Notice tone="danger" title="Could not load this manga" action={<Button size="sm" onClick={() => mutate()}>Try again</Button>}>
+      <Notice tone="danger" title="Could not load this manga" action={<Button size="sm" onClick={retry}>Try again</Button>}>
         {describeError(error)}
       </Notice>
     );
@@ -77,16 +81,10 @@ function MangaDetails({ source, mangaRef }: { source: InstalledSource; mangaRef:
 
   return (
     <article>
-      <Button
-        size="sm"
-        variant="ghost"
-        icon={<ArrowLeft aria-hidden className="size-4" />}
-        // Opened from a link or a new tab there is nothing to go back to.
-        onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
-        className="mb-4 -ml-3"
-      >
+      <BackLink href="/" accepts={isBrowsingPage} className={cn(buttonClasses("ghost", "sm"), "mb-4 -ml-3")}>
+        <ArrowLeft aria-hidden className="size-4" />
         Back
-      </Button>
+      </BackLink>
       <header className="mb-8 flex flex-col gap-5 sm:flex-row sm:gap-8">
         <Cover url={manga.coverUrl} referer={imageReferer} alt={`Cover of ${manga.title}`} priority className="w-36 shrink-0 self-start shadow-soft sm:w-48" />
         <div className="min-w-0 flex-1">
@@ -154,61 +152,18 @@ function MangaDetails({ source, mangaRef }: { source: InstalledSource; mangaRef:
         {chapters.length === 0 ? (
           <Notice>This source lists no readable chapters for this manga in {source.lang}.</Notice>
         ) : (
-          <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-            {orderedChapters.map((chapter) => (
-              <ChapterRow
-                key={chapter.id}
-                chapter={chapter}
-                href={readerHref(mangaRef, chapter.id)}
-                read={isChapterRead(library, mangaRef, chapter.id)}
-                resumeLabel={progress?.chapterId === chapter.id ? `Page ${progress.page + 1} of ${progress.pageCount}` : null}
-                onToggleRead={(read) => updateLibrary((state) => setChapterRead(state, mangaRef, chapter.id, read))}
-              />
-            ))}
-          </ul>
+          <ChapterList
+            // A new order starts again from the first rows.
+            key={String(oldestFirst)}
+            chapters={orderedChapters}
+            sourceKey={mangaRef.sourceKey}
+            mangaId={mangaRef.mangaId}
+            readChapters={library.readChapters[mangaKey(mangaRef)] ?? []}
+            resume={progress ? { chapterId: progress.chapterId, label: `Page ${progress.page + 1} of ${progress.pageCount}` } : null}
+          />
         )}
       </section>
     </article>
-  );
-}
-
-interface ChapterRowProps {
-  chapter: Chapter;
-  href: string;
-  read: boolean;
-  resumeLabel: string | null;
-  onToggleRead: (read: boolean) => void;
-}
-
-function ChapterRow({ chapter, href, read, resumeLabel, onToggleRead }: ChapterRowProps) {
-  const details = [chapter.date, chapter.scanlator].filter(Boolean).join(" · ");
-  return (
-    <li className="flex items-stretch">
-      <Link href={href} className="flex min-h-14 min-w-0 flex-1 flex-col justify-center px-4 py-2 transition-colors duration-200 hover:bg-surface-muted">
-        <span className={cn("truncate font-medium", read && "text-ink-muted")}>{chapter.name}</span>
-        <span className="flex flex-wrap gap-x-2 text-sm text-ink-muted">
-          {resumeLabel && <span className="font-medium text-accent-strong">{resumeLabel}</span>}
-          {details && <span className="truncate">{details}</span>}
-        </span>
-      </Link>
-      <button
-        type="button"
-        aria-pressed={read}
-        aria-label={`Mark ${chapter.name} as read`}
-        title={read ? "Mark as unread" : "Mark as read"}
-        onClick={() => onToggleRead(!read)}
-        className="flex w-14 shrink-0 cursor-pointer items-center justify-center transition-colors duration-200 hover:bg-surface-muted"
-      >
-        <span
-          className={cn(
-            "flex size-6 items-center justify-center rounded-full border transition-colors duration-200",
-            read ? "border-positive bg-positive-soft text-positive" : "border-control-line text-transparent",
-          )}
-        >
-          <Check aria-hidden className="size-3.5" />
-        </span>
-      </button>
-    </li>
   );
 }
 

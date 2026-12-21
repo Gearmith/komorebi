@@ -145,3 +145,36 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Launch screen of the installed app. See `components/shell/Splash`. */
+.splash {
+  display: none;
+}
+
+@keyframes splash-timeout {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (display-mode: standalone) {
+  .splash {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    pointer-events: none;
+    animation: splash-timeout 200ms ease-out 5s forwards;
+    transition:
+      opacity 200ms ease-out,
+      visibility 200ms;
+  }
+
+  html[data-started] .splash {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

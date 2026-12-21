@@ -12,6 +12,7 @@ import { emptyLibrary, parseLibraryState, updateSettings } from "@/core/library/
 import type { LibraryState, ThemePreference } from "@/core/library/types";
 import { replaceLibrary, updateLibrary, useLibrary } from "@/features/library/store";
 import { apiGet } from "@/lib/api";
+import { clearDeviceCaches } from "@/lib/stored-responses";
 import { applyTheme } from "@/lib/theme";
 
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
@@ -172,6 +173,7 @@ function AccessSection() {
   const signOut = async () => {
     setSigningOut(true);
     await fetch("/api/access", { method: "DELETE" }).catch(() => null);
+    await clearDeviceCaches();
     router.replace("/login");
     router.refresh();
   };

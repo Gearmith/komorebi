@@ -26,20 +26,21 @@ export interface RequestOptions {
 /**
  * Requests a public URL the way a browser would. Every hop, redirects
  * included, is validated against private network addresses, and the
- * connection goes to the validated address. Network failures are retried once.
+ * connection goes to the validated address. Network failures are retried once,
+ * on a new connection: a site may have closed every open one.
  *
  * @throws {SourceError} classified as `unsafe-url`, `timeout` or `network`.
  */
 export async function request(url: string, options: RequestOptions = {}): Promise<Response> {
   try {
-    return await requestOnce(url, options);
+    return await requestOnce(url, options, false);
   } catch (error) {
-    if (error instanceof SourceError && error.kind === "network") return requestOnce(url, options);
+    if (error instanceof SourceError && error.kind === "network") return requestOnce(url, options, true);
     throw error;
   }
 }
 
-async function requestOnce(url: string, options: RequestOptions): Promise<Response> {
+async function requestOnce(url: string, options: RequestOptions, freshConnection: boolean): Promise<Response> {
   const signal = AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   let currentUrl = url;
   let method = options.method ?? "GET";
@@ -53,6 +54,7 @@ async function requestOnce(url: string, options: RequestOptions): Promise<Respon
         method,
         body,
         signal,
+        freshConnection,
         headers: {
           "User-Agent": BROWSER_USER_AGENT,
           Accept: "*/*",
@@ -88,13 +90,29 @@ async function toPublicTarget(url: string): Promise<PublicTarget> {
   }
 }
 
+/** Documents being fetched right now, by address and options. */
+const inFlight = new Map<string, Promise<string>>();
+
 /**
- * Fetches a text document and fails on any non-success status.
+ * Fetches a text document and fails on any non-success status. Identical
+ * requests made at the same time share one download: several engines read the
+ * manga and its chapters from the same page.
  *
  * @throws {SourceError} `blocked` when the site answers with a bot challenge,
  * `not-found` on 404, `http` on any other error status.
  */
-export async function getText(url: string, options: RequestOptions = {}): Promise<string> {
+export function getText(url: string, options: RequestOptions = {}): Promise<string> {
+  if ((options.method ?? "GET") !== "GET") return fetchText(url, options);
+  const key = JSON.stringify([url, options]);
+  let pending = inFlight.get(key);
+  if (!pending) {
+    pending = fetchText(url, options).finally(() => inFlight.delete(key));
+    inFlight.set(key, pending);
+  }
+  return pending;
+}
+
+async function fetchText(url: string, options: RequestOptions): Promise<string> {
   const response = await request(url, options);
   const text = await response.text();
   if (response.ok) return text;

@@ -15,6 +15,7 @@ interface Seen {
 let server: http.Server;
 let port: number;
 let seen: Seen[] = [];
+let clientPorts: (number | undefined)[] = [];
 
 beforeAll(async () => {
   server = http.createServer((req, res) => {
@@ -22,6 +23,7 @@ beforeAll(async () => {
     req.on("data", (chunk) => (body += chunk));
     req.on("end", () => {
       seen.push({ method: req.method, url: req.url, host: req.headers.host, contentLength: req.headers["content-length"], body });
+      clientPorts.push(req.socket.remotePort);
       if (req.url === "/gzip") {
         const payload = gzipSync("compressed text");
         res.writeHead(200, { "Content-Type": "text/plain", "Content-Encoding": "gzip", "Content-Length": payload.length }).end(payload);
@@ -164,6 +166,18 @@ describe("pinnedFetch", () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
 
     expect(await response.text()).toBe("plain text");
+  });
+
+  it("reuses the connection for the next request to the same address", async () => {
+    clientPorts = [];
+    for (let count = 0; count < 2; count++) await (await pinnedFetch(target("/hello"), ["127.0.0.1"], init())).text();
+    expect(clientPorts[1]).toBe(clientPorts[0]);
+  });
+
+  it("does not reuse a connection to an address the request does not allow", async () => {
+    await (await pinnedFetch(target("/hello"), ["127.0.0.1"], init())).text();
+    // Nothing listens on this loopback address: reusing the open connection would answer.
+    await expect(pinnedFetch(target("/hello"), ["127.0.0.2"], init())).rejects.toThrow();
   });
 
   it("rejects when the signal aborts before an answer", async () => {
