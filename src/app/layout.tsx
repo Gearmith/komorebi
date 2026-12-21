@@ -17,6 +17,9 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
     startupImage: LAUNCH_SCREENS.map(({ name, media }) => ({ url: `/splash/${name}`, media })),
   },
+  // Next.js writes only the standard `mobile-web-app-capable`. iOS shows the
+  // launch images above only with its own older name.
+  other: { "apple-mobile-web-app-capable": "yes" },
   robots: { index: false, follow: false },
 };
 
