@@ -1,10 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
-import Link from "next/link";
+import { useEffect, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { ArrowLeft, LoaderCircle } from "lucide-react";
+import { BackLink } from "@/components/shell/BackLink";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Feedback";
 import { findProgress } from "@/core/library/library";
@@ -12,6 +12,7 @@ import type { LibraryManga, MangaRef } from "@/core/library/types";
 import { useLibrary, useLibraryReady } from "@/features/library/store";
 import { apiGet, describeError, sourceUrl, type MangaResponse, type PagesResponse } from "@/lib/api";
 import { mangaHref } from "@/lib/routes";
+import { preloadApi, useStoredApi } from "@/lib/stored-responses";
 import { ChapterReader } from "./ChapterReader";
 
 const SWR_OPTIONS = { revalidateOnFocus: false, shouldRetryOnError: false };
@@ -26,8 +27,19 @@ export function ReaderView() {
   const source = library.sources.find((candidate) => candidate.key === mangaRef.sourceKey);
   const canLoad = Boolean(source && mangaRef.mangaId && chapterId);
 
-  const manga = useSWR<MangaResponse>(canLoad && source ? sourceUrl("manga", source, { id: mangaRef.mangaId }) : null, apiGet, SWR_OPTIONS);
+  const manga = useStoredApi<MangaResponse>(canLoad && source ? sourceUrl("manga", source, { id: mangaRef.mangaId }) : null);
   const pages = useSWR<PagesResponse>(canLoad && source ? sourceUrl("pages", source, { chapter: chapterId }) : null, apiGet, SWR_OPTIONS);
+
+  const chapters = manga.data?.chapters ?? [];
+  const chapterIndex = chapters.findIndex((chapter) => chapter.id === chapterId);
+  // Chapters are listed newest first: the next one to read sits before the current one.
+  const nextChapter = chapterIndex > 0 ? chapters[chapterIndex - 1] : null;
+  const nextPagesUrl = source && nextChapter ? sourceUrl("pages", source, { chapter: nextChapter.id }) : null;
+  const pagesLoaded = Boolean(pages.data);
+  useEffect(() => {
+    // After this chapter, not along with it: its own pages come first.
+    if (pagesLoaded && nextPagesUrl) preloadApi(nextPagesUrl, { store: false });
+  }, [pagesLoaded, nextPagesUrl]);
 
   if (!ready || (canLoad && pages.isLoading)) {
     return (
@@ -70,8 +82,6 @@ export function ReaderView() {
       ? { ...mangaRef, title: known.title, coverUrl: known.coverUrl, imageReferer: known.imageReferer }
       : null;
 
-  const chapters = manga.data?.chapters ?? [];
-  const chapterIndex = chapters.findIndex((chapter) => chapter.id === chapterId);
   const chapterName = chapters[chapterIndex]?.name ?? (saved?.chapterId === chapterId ? saved.chapterName : "Chapter");
 
   return (
@@ -84,8 +94,7 @@ export function ReaderView() {
         chapterName={chapterName}
         pages={pages.data.pages}
         imageReferer={pages.data.imageReferer}
-        // Chapters are listed newest first: the next one to read sits before the current one.
-        nextChapter={chapterIndex > 0 ? chapters[chapterIndex - 1] : null}
+        nextChapter={nextChapter}
         previousChapter={chapterIndex >= 0 ? (chapters[chapterIndex + 1] ?? null) : null}
       />
     </ReaderFrame>
@@ -106,10 +115,10 @@ function ReaderMessage({ backHref, children }: { backHref: string; children: Rea
       <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-4 px-4">
         {children}
         <div>
-          <Link href={backHref} className={buttonClasses("secondary")}>
+          <BackLink href={backHref} className={buttonClasses("secondary")}>
             <ArrowLeft aria-hidden className="size-4" />
             Go back
-          </Link>
+          </BackLink>
         </div>
       </main>
     </ReaderFrame>

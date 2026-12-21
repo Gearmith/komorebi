@@ -14,8 +14,9 @@ import type { BrowseKind } from "@/core/engines/types";
 import { isFavorite } from "@/core/library/library";
 import type { InstalledSource } from "@/core/library/types";
 import { useLibrary, useLibraryReady } from "@/features/library/store";
-import { apiGet, describeError, sourceUrl, type MangaListResponse } from "@/lib/api";
+import { describeError, sourceUrl, type MangaListResponse } from "@/lib/api";
 import { mangaHref } from "@/lib/routes";
+import { apiGetAndStore, useStoredAnswer } from "@/lib/stored-responses";
 
 const BROWSE_OPTIONS: { value: BrowseKind; label: string }[] = [
   { value: "popular", label: "Popular" },
@@ -139,19 +140,21 @@ interface SourceResultsProps {
 
 function SourceResults({ source, query, kind }: SourceResultsProps) {
   const library = useLibrary();
+  const pageUrl = (page: number) =>
+    query ? sourceUrl("search", source, { q: query, page }) : sourceUrl("browse", source, { kind, page });
+  const stored = useStoredAnswer<MangaListResponse>(pageUrl(1));
   const { data, error, isLoading, isValidating, size, setSize, mutate } = useSWRInfinite<MangaListResponse>(
     (index, previous: MangaListResponse | null) => {
       if (previous && !previous.hasNextPage) return null;
-      const page = index + 1;
-      return query ? sourceUrl("search", source, { q: query, page }) : sourceUrl("browse", source, { kind, page });
+      return pageUrl(index + 1);
     },
-    apiGet,
+    apiGetAndStore,
     { revalidateOnFocus: false, revalidateFirstPage: false, shouldRetryOnError: false },
   );
 
-  if (isLoading) return <MangaGridSkeleton />;
+  if (isLoading && !stored) return <MangaGridSkeleton />;
 
-  const pages = data ?? [];
+  const pages = data ?? (stored ? [stored] : []);
   const items = pages.flatMap((page) => page.items.map((item) => ({ ...item, imageReferer: page.imageReferer })));
   const retry = <Button size="sm" onClick={() => mutate()}>Try again</Button>;
 

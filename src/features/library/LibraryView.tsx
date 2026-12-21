@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { BookOpen, Heart, Puzzle } from "lucide-react";
 import { MangaCard, MangaGrid, MangaGridSkeleton } from "@/components/manga/MangaCard";
@@ -7,7 +8,9 @@ import { PageHeader } from "@/components/shell/AppShell";
 import { buttonClasses } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/Feedback";
 import { findProgress, mangaKey } from "@/core/library/library";
+import { sourceUrl } from "@/lib/api";
 import { mangaHref, readerHref } from "@/lib/routes";
+import { preloadApi } from "@/lib/stored-responses";
 import { useLibrary, useLibraryReady } from "./store";
 
 const CONTINUE_READING_LIMIT = 12;
@@ -15,6 +18,16 @@ const CONTINUE_READING_LIMIT = 12;
 export function LibraryView() {
   const library = useLibrary();
   const ready = useLibraryReady();
+
+  // Most visits continue the last manga: have its chapter ready before the tap.
+  const latest = library.progress[0];
+  const latestSource = library.sources.find((source) => source.key === latest?.sourceKey);
+  const pagesUrl = latest && latestSource ? sourceUrl("pages", latestSource, { chapter: latest.chapterId }) : null;
+  const mangaUrl = latest && latestSource ? sourceUrl("manga", latestSource, { id: latest.mangaId }) : null;
+  useEffect(() => {
+    if (pagesUrl) preloadApi(pagesUrl, { store: false });
+    if (mangaUrl) preloadApi(mangaUrl, { store: true });
+  }, [pagesUrl, mangaUrl]);
 
   if (!ready) {
     return (
