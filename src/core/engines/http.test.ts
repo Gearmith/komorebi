@@ -2,7 +2,7 @@ import dns from "node:dns";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { request } from "./http";
+import { getText, request } from "./http";
 import { SourceError } from "./types";
 
 // The safety check resolves names through `node:dns/promises`.
@@ -56,5 +56,31 @@ describe("request", () => {
 
     await expect(request(`http://inside.probe.test:${port}/secret`)).rejects.toMatchObject({ kind: "unsafe-url" });
     expect(hits).toBe(0);
+  });
+});
+
+describe("request retry", () => {
+  it("uses a new connection, because the open ones may all be dead", async () => {
+    const pinned = await import("./pinned-fetch");
+    const send = vi.spyOn(pinned, "pinnedFetch").mockRejectedValueOnce(new Error("read ECONNRESET")).mockResolvedValueOnce(new Response("ok"));
+    validationLookup.mockResolvedValue([{ address: VALIDATED_ADDRESS, family: 4 }]);
+
+    expect(await (await request("https://site.test/a")).text()).toBe("ok");
+    expect(send.mock.calls.map(([, , init]) => init.freshConnection)).toEqual([false, true]);
+  });
+});
+
+describe("getText", () => {
+  it("downloads a document once when it is requested twice at the same time", async () => {
+    const pinned = await import("./pinned-fetch");
+    const download = vi.spyOn(pinned, "pinnedFetch").mockImplementation(async () => new Response("page"));
+    validationLookup.mockResolvedValue([{ address: VALIDATED_ADDRESS, family: 4 }]);
+
+    expect(await Promise.all([getText("https://site.test/a"), getText("https://site.test/a")])).toEqual(["page", "page"]);
+    expect(download).toHaveBeenCalledTimes(1);
+
+    // A later request downloads it again, and other options are another document.
+    await Promise.all([getText("https://site.test/a"), getText("https://site.test/a", { referer: "https://site.test/" })]);
+    expect(download).toHaveBeenCalledTimes(3);
   });
 });
