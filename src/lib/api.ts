@@ -1,5 +1,6 @@
 import type { Chapter, MangaDetail, MangaList } from "@/core/engines/types";
 import type { InstalledSource } from "@/core/library/types";
+import { COVER_WIDTH } from "./cover-width";
 
 export type MangaListResponse = MangaList & { imageReferer: string };
 
@@ -33,7 +34,12 @@ export async function apiGet<T>(url: string): Promise<T> {
   } catch {
     throw new ApiError("network", "You seem to be offline. Check your connection and try again.");
   }
-  if (response.status === 401) throw new ApiError("unauthorized", "Your session ended. Reload the page to sign in again.");
+  if (response.status === 401) {
+    // The page may come from the device, so reloading it would not ask for the password.
+    const here = window.location.pathname + window.location.search;
+    window.location.replace(`/login?${new URLSearchParams({ next: here })}`);
+    throw new ApiError("unauthorized", "Your session ended. Sign in again.");
+  }
   const body = (await response.json().catch(() => null)) as { error?: { kind: string; message: string } } | null;
   if (!response.ok || !body) {
     throw new ApiError(body?.error?.kind ?? "http", body?.error?.message ?? "The request failed. Try again.");
@@ -71,6 +77,11 @@ export function repositoryUrl(url: string): string {
 /** Address of an image through the proxy, which adds the Referer its host expects. */
 export function imageProxyUrl(url: string, referer: string): string {
   return url ? withParams("/api/img", { u: url, r: referer }) : "";
+}
+
+/** Address of a cover through the proxy, shrunk to the size covers are shown at. */
+export function coverUrl(url: string, referer: string): string {
+  return url ? withParams("/api/img", { u: url, r: referer, w: COVER_WIDTH }) : "";
 }
 
 /** User-facing explanation for an API failure. */

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ImageOff } from "lucide-react";
-import { imageProxyUrl } from "@/lib/api";
+import { coverUrl } from "@/lib/api";
 import { cn } from "@/lib/cn";
 
 interface CoverProps {
@@ -23,9 +23,10 @@ export function Cover({ url, referer, alt = "", className, priority = false }: C
       {showImage ? (
         // eslint-disable-next-line @next/next/no-img-element -- covers come through our own proxy; next/image would spend Vercel's image quota
         <img
-          src={imageProxyUrl(url, referer)}
+          src={coverUrl(url, referer)}
           alt={alt}
           loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
           decoding="async"
           onError={() => setFailedUrl(url)}
           className="size-full object-cover"
