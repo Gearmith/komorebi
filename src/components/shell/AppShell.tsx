@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Compass, Library, Puzzle, Settings } from "lucide-react";
@@ -21,6 +21,10 @@ function isActive(pathname: string, href: string): boolean {
 /** App frame: a side rail on wide screens, a bottom bar on phones. */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  useEffect(() => {
+    // Reaching the shell means the reader is signed in, so pages can be stored.
+    navigator.serviceWorker?.ready.then((registration) => registration.active?.postMessage("store-shells"));
+  }, []);
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-7xl">
       <a
