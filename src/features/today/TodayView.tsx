@@ -3,26 +3,32 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BookOpen, Puzzle, SlidersHorizontal } from "lucide-react";
+import { Cover } from "@/components/manga/Cover";
 import { ChapterTitle } from "@/components/manga/ChapterTitle";
-import { MangaCard, MangaRow, SectionHeading, Shelf, ShelfSkeleton } from "@/components/manga/MangaList";
+import { MangaCard, MangaRow, SectionHeading, Shelf } from "@/components/manga/MangaList";
+import { ReaderLink } from "@/components/manga/ReaderLink";
+import { ClockStrip } from "@/components/shell/ClockStrip";
 import { buttonClasses } from "@/components/ui/Button";
 import { EmptyState, Skeleton } from "@/components/ui/Feedback";
-import { formatChapterDate } from "@/core/chapters/name";
+import { ProgressBar } from "@/components/ui/ProgressBar";
+import { formatChapterDate, splitChapterName } from "@/core/chapters/name";
 import { isChapterRead, mangaKey } from "@/core/library/library";
-import { followedManga, newChapters, type NewChapter } from "@/core/library/series";
-import type { InstalledSource } from "@/core/library/types";
+import { alsoReading, followedManga, newChapters, notStarted, type NewChapter, type SeriesDigests } from "@/core/library/series";
+import type { Favorite, Progress } from "@/core/library/types";
 import { useLibrary, useLibraryReady } from "@/features/library/store";
-import { sourceUrl, type MangaListResponse } from "@/lib/api";
+import { sourceUrl } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { loadPages } from "@/lib/saved-chapters";
 import { checkSeries, useSeries } from "@/lib/series-store";
-import { apiGetAndStore, preloadApi, useStoredApi } from "@/lib/stored-responses";
+import { apiGetAndStore, preloadApi } from "@/lib/stored-responses";
 import { ContinueHero } from "./ContinueHero";
 
 /** New chapters shown as covers; the rest go in rows. */
 const NEW_ON_SHELF = 6;
 const NEW_IN_ROWS = 12;
-const UPDATED_LIMIT = 12;
+/** The whole list is in the library. */
+const READING_LIMIT = 6;
+const WAITING_LIMIT = 12;
 /** The screen and its covers come first. */
 const CHECK_AFTER_MS = 1500;
 
@@ -59,15 +65,20 @@ function Today() {
   }, [followed]);
 
   const fresh = newChapters(library, series, now);
+  const reading = alsoReading(library, series).slice(0, READING_LIMIT);
+  // A favorite with a new chapter is already above.
+  const announced = new Set(fresh.slice(0, NEW_ON_SHELF + NEW_IN_ROWS).map(({ manga }) => mangaKey(manga)));
+  const waiting = notStarted(library).filter((manga) => !announced.has(mangaKey(manga))).slice(0, WAITING_LIMIT);
   return (
     <div className="min-h-dvh pb-[calc(var(--bottom)+6rem)]">
       {latest ? (
         <>
           <ContinueHero entry={latest} />
+          <ClockStrip />
           <div aria-hidden className="clock-veil pointer-events-none fixed inset-x-0 top-0 z-20" />
         </>
       ) : (
-        <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[env(safe-area-inset-top)] bg-night" />
+        <ClockStrip className="bg-bg" />
       )}
       <header
         className={cn(
@@ -84,7 +95,8 @@ function Today() {
       <div className="mx-auto max-w-2xl px-5 pt-5">
         {!latest && <Welcome hasSources={library.sources.length > 0} />}
         {fresh.length > 0 && <NewChapters fresh={fresh} now={now} />}
-        {library.sources.length > 0 && <RecentlyUpdated source={latestSource ?? library.sources[0]} />}
+        {reading.length > 0 && <AlsoReading entries={reading} />}
+        {waiting.length > 0 && <NotStarted favorites={waiting} series={series} />}
       </div>
     </div>
   );
@@ -147,24 +159,48 @@ function NewChapters({ fresh, now }: { fresh: NewChapter[]; now: number }) {
   );
 }
 
-/** What the source updated last. It is an extra: when it does not load, the page goes without it. */
-function RecentlyUpdated({ source }: { source: InstalledSource }) {
-  const { data, error } = useStoredApi<MangaListResponse>(sourceUrl("browse", source, { kind: "latest", page: 1 }));
-  if (error || data?.items.length === 0) return null;
+/** The other manga being read. Each cover opens the reader where it was left. */
+function AlsoReading({ entries }: { entries: Progress[] }) {
   return (
-    <section aria-labelledby="updated-heading">
-      <SectionHeading id="updated-heading">Recién actualizados</SectionHeading>
-      {data ? (
-        <Shelf label="Recién actualizados">
-          {data.items.slice(0, UPDATED_LIMIT).map((item) => (
-            <li key={item.id} className="w-33 shrink-0 snap-start">
-              <MangaCard manga={{ sourceKey: source.key, mangaId: item.id, title: item.title, coverUrl: item.coverUrl, imageReferer: data.imageReferer }} />
+    <section aria-labelledby="reading-heading" className="mb-3">
+      <SectionHeading id="reading-heading">También estás leyendo</SectionHeading>
+      <Shelf label="También estás leyendo">
+        {entries.map((entry) => {
+          const { label } = splitChapterName(entry.chapterName);
+          const page = `Página ${entry.page + 1} de ${entry.pageCount}`;
+          return (
+            <li key={mangaKey(entry)} className="w-33 shrink-0 snap-start">
+              <ReaderLink manga={entry} chapterId={entry.chapterId} aria-label={`Continuar ${entry.title}, ${label}, ${page}`} className="pressable block">
+                <Cover url={entry.coverUrl} referer={entry.imageReferer} />
+                <ProgressBar value={(entry.page + 1) / Math.max(entry.pageCount, 1)} className="mt-2.5" />
+                <p className="mt-1.5 truncate font-display text-base leading-5 font-semibold">{entry.title}</p>
+                <p className="mt-0.5 truncate text-[0.8125rem] leading-4.5 text-ink-muted">{label}</p>
+              </ReaderLink>
             </li>
-          ))}
-        </Shelf>
-      ) : (
-        <ShelfSkeleton />
-      )}
+          );
+        })}
+      </Shelf>
+    </section>
+  );
+}
+
+function NotStarted({ favorites, series }: { favorites: Favorite[]; series: SeriesDigests }) {
+  return (
+    <section aria-labelledby="start-heading">
+      <SectionHeading id="start-heading">Para empezar</SectionHeading>
+      <Shelf label="Para empezar">
+        {favorites.map((manga) => {
+          const total = series[mangaKey(manga)]?.total;
+          return (
+            <li key={mangaKey(manga)} className="w-33 shrink-0 snap-start">
+              <MangaCard manga={manga}>
+                <p className="mt-2 line-clamp-2 font-display text-base leading-5 font-semibold">{manga.title}</p>
+                {total && <p className="mt-0.5 text-[0.8125rem] leading-4.5 text-ink-muted tabular-nums">{total === 1 ? "1 capítulo" : `${total} capítulos`}</p>}
+              </MangaCard>
+            </li>
+          );
+        })}
+      </Shelf>
     </section>
   );
 }

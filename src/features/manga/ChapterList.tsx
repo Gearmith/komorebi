@@ -1,21 +1,29 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Check, Smartphone } from "lucide-react";
 import { ChapterTitle } from "@/components/manga/ChapterTitle";
 import { ReaderLink } from "@/components/manga/ReaderLink";
 import { formatChapterDate } from "@/core/chapters/name";
 import type { Chapter } from "@/core/engines/types";
-import { setChapterRead } from "@/core/library/library";
+import { setChapterRead, setChaptersRead, unreadBefore } from "@/core/library/library";
 import type { MangaRef } from "@/core/library/types";
-import { updateLibrary } from "@/features/library/store";
+import { getLibrary, updateLibrary, useLibrary } from "@/features/library/store";
 import { cn } from "@/lib/cn";
 
 /** Long series pass a thousand chapters; rows are added as the reader scrolls down. */
 const ROWS_PER_STEP = 60;
 /** How far below the screen the next rows are added, so the end is never seen. */
 const ADD_ROWS_AHEAD = "1500px";
+/** Long enough to read the notice and reach it. */
+const NOTICE_MS = 8000;
+
+/** Something to do about the chapters before the one just marked. */
+interface EarlierNotice {
+  kind: "offer" | "done";
+  chapterIds: string[];
+}
 
 interface ChapterListProps {
   /** Newest first. */
@@ -56,6 +64,33 @@ export function ChapterList({ chapters, sourceKey, mangaId, readChapters, savedC
     // `rows` restarts the observer: it only reports changes, and the end may still be near.
   }, [hasMore, rows]);
 
+  const library = useLibrary();
+  const earlier = resume ? unreadBefore(library, { sourceKey, mangaId }, chapters, resume.chapterId) : [];
+  const [notice, setNotice] = useState<EarlierNotice | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const markEarlier = (chapterIds: string[]) => {
+    updateLibrary((state) => setChaptersRead(state, { sourceKey, mangaId }, chapterIds, true));
+    setNotice({ kind: "done", chapterIds });
+  };
+  const undo = (chapterIds: string[]) => {
+    updateLibrary((state) => setChaptersRead(state, { sourceKey, mangaId }, chapterIds, false));
+    setNotice(null);
+  };
+  const toggleRead = useCallback(
+    (chapterId: string, read: boolean) => {
+      const ref = { sourceKey, mangaId };
+      updateLibrary((state) => setChapterRead(state, ref, chapterId, read));
+      const chapterIds = read ? unreadBefore(getLibrary(), ref, chapters, chapterId) : [];
+      setNotice(chapterIds.length > 0 ? { kind: "offer", chapterIds } : null);
+    },
+    [chapters, sourceKey, mangaId],
+  );
+
   const goToLast = () => {
     // The row may not be on the page yet.
     flushSync(() => setRows((count) => Math.max(count, resumeRow + ROWS_PER_STEP)));
@@ -64,59 +99,87 @@ export function ChapterList({ chapters, sourceKey, mangaId, readChapters, savedC
 
   const pill = "pressable min-h-11 cursor-pointer rounded-full bg-white/16 px-4 text-[0.9375rem] font-semibold";
   return (
-    <section aria-labelledby="chapters-heading" className="panel-dark mx-3 mt-4.5 rounded-[1.875rem] px-4 pt-2.5 pb-1.5">
-      <div className="flex min-h-11 items-center justify-between gap-3">
-        <h2 id="chapters-heading" className="text-section font-bold tracking-[-0.02em]">
-          Capítulos
-        </h2>
-        {hideUnreadTitles && (
-          <button type="button" onClick={() => setTitlesHidden(!titlesHidden)} className="min-h-11 cursor-pointer text-[0.9375rem] font-semibold text-amber">
-            {titlesHidden ? "Mostrar títulos" : "Ocultar títulos"}
-          </button>
-        )}
-      </div>
-      {chapters.length > 1 && (
-        <div className="mt-0.5 mb-3 flex flex-wrap gap-2">
-          {resumeRow >= 0 && (
-            <button type="button" onClick={goToLast} className={pill}>
-              Ir al último
+    <>
+      <section aria-labelledby="chapters-heading" className="panel-dark mx-3 mt-4.5 rounded-[1.875rem] px-4 pt-2.5 pb-1.5">
+        <div className="flex min-h-11 items-center justify-between gap-3">
+          <h2 id="chapters-heading" className="text-section font-bold tracking-[-0.02em]">
+            Capítulos
+          </h2>
+          {hideUnreadTitles && (
+            <button type="button" onClick={() => setTitlesHidden(!titlesHidden)} className="min-h-11 cursor-pointer text-[0.9375rem] font-semibold text-amber">
+              {titlesHidden ? "Mostrar títulos" : "Ocultar títulos"}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setOldestFirst(!oldestFirst);
-              setRows(ROWS_PER_STEP);
-            }}
-            className={pill}
-          >
-            {oldestFirst ? "Más antiguos primero" : "Más nuevos primero"}
-          </button>
         </div>
-      )}
-      <ul ref={list}>
-        {ordered.slice(0, rows).map((chapter) => {
-          const isRead = read.has(chapter.id);
-          const current = resume?.chapterId === chapter.id ? resume : null;
-          return (
-            <ChapterRow
-              key={chapter.id}
-              chapter={chapter}
-              sourceKey={sourceKey}
-              mangaId={mangaId}
-              read={isRead}
-              saved={savedChapters.includes(chapter.id)}
-              titleHidden={titlesHidden && !isRead && !current}
-              page={current ? current.page + 1 : null}
-              pageCount={current?.pageCount ?? 0}
-              now={now}
-            />
-          );
-        })}
-      </ul>
-      {hasMore && <div ref={end} aria-hidden />}
-    </section>
+        {chapters.length > 1 && (
+          <div className="mt-0.5 mb-3 flex flex-wrap gap-2">
+            {resumeRow >= 0 && (
+              <button type="button" onClick={goToLast} className={pill}>
+                Ir al último
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setOldestFirst(!oldestFirst);
+                setRows(ROWS_PER_STEP);
+              }}
+              className={pill}
+            >
+              {oldestFirst ? "Más antiguos primero" : "Más nuevos primero"}
+            </button>
+            {earlier.length > 0 && (
+              <button type="button" onClick={() => markEarlier(earlier)} className={pill}>
+                {earlier.length === 1 ? "Marcar el anterior como leído" : `Marcar ${earlier.length} anteriores como leídos`}
+              </button>
+            )}
+          </div>
+        )}
+        <ul ref={list}>
+          {ordered.slice(0, rows).map((chapter) => {
+            const isRead = read.has(chapter.id);
+            const current = resume?.chapterId === chapter.id ? resume : null;
+            return (
+              <ChapterRow
+                key={chapter.id}
+                chapter={chapter}
+                sourceKey={sourceKey}
+                mangaId={mangaId}
+                read={isRead}
+                saved={savedChapters.includes(chapter.id)}
+                titleHidden={titlesHidden && !isRead && !current}
+                page={current ? current.page + 1 : null}
+                pageCount={current?.pageCount ?? 0}
+                now={now}
+                onToggleRead={toggleRead}
+              />
+            );
+          })}
+        </ul>
+        {hasMore && <div ref={end} aria-hidden />}
+      </section>
+      {/* Outside the panel, whose blur would hold it in place. */}
+      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--bottom)+0.5rem)] z-20 mx-auto max-w-md">
+        {notice && (
+          <div key={notice.kind} className="animate-rise bg-surface-muted shadow-[0_10px_30px_rgb(0_0_0/0.4)] pointer-events-auto flex min-h-14 items-center justify-between gap-3 rounded-full py-1.5 pr-1.5 pl-5 text-[0.9375rem] leading-5">
+            <span className="tabular-nums">{describeNotice(notice)}</span>
+            <button
+              type="button"
+              onClick={() => (notice.kind === "offer" ? markEarlier : undo)(notice.chapterIds)}
+              className="pressable min-h-11 shrink-0 cursor-pointer rounded-full bg-white/16 px-4 font-semibold"
+            >
+              {notice.kind === "offer" ? "Marcar leídos" : "Deshacer"}
+            </button>
+          </div>
+        )}
+      </div>
+    </>
   );
+}
+
+function describeNotice({ kind, chapterIds: { length } }: EarlierNotice): string {
+  if (kind === "offer") return length === 1 ? "Hay 1 anterior sin leer" : `Hay ${length} anteriores sin leer`;
+  return length === 1 ? "1 marcado como leído" : `${length} marcados como leídos`;
 }
 
 interface ChapterRowProps extends MangaRef {
@@ -128,9 +191,10 @@ interface ChapterRowProps extends MangaRef {
   page: number | null;
   pageCount: number;
   now: number;
+  onToggleRead: (chapterId: string, read: boolean) => void;
 }
 
-const ChapterRow = memo(function ChapterRow({ chapter, sourceKey, mangaId, read, saved, titleHidden, page, pageCount, now }: ChapterRowProps) {
+const ChapterRow = memo(function ChapterRow({ chapter, sourceKey, mangaId, read, saved, titleHidden, page, pageCount, now, onToggleRead }: ChapterRowProps) {
   const ref = { sourceKey, mangaId };
   const inProgress = page !== null && !read;
   const details = [inProgress ? `Página ${page} de ${pageCount}` : read && "Leído", formatChapterDate(chapter.date, now), chapter.scanlator]
@@ -151,7 +215,7 @@ const ChapterRow = memo(function ChapterRow({ chapter, sourceKey, mangaId, read,
         type="button"
         aria-pressed={read}
         aria-label={`Marcar ${chapter.name} como leído`}
-        onClick={() => updateLibrary((state) => setChapterRead(state, ref, chapter.id, !read))}
+        onClick={() => onToggleRead(chapter.id, !read)}
         className="-mr-2 flex w-11 shrink-0 cursor-pointer items-center justify-center"
       >
         {inProgress ? <PageRing value={page / Math.max(pageCount, 1)} /> : <Check aria-hidden className={cn("size-5", read ? "text-white" : "text-white/35")} strokeWidth={2.4} />}

@@ -8,6 +8,7 @@ import { Cover, CoverGlow } from "@/components/manga/Cover";
 import { FavoriteButton } from "@/components/manga/FavoriteButton";
 import { ReaderLink } from "@/components/manga/ReaderLink";
 import { BackLink } from "@/components/shell/BackLink";
+import { ClockStrip } from "@/components/shell/ClockStrip";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { EmptyState, Notice, Skeleton } from "@/components/ui/Feedback";
 import { isBrowsingPage } from "@/core/navigation/trail";
@@ -182,6 +183,7 @@ function MangaFrame({ coverUrl = "", imageReferer = "", children }: { coverUrl?:
   );
   return (
     <article data-theme="dark" className="relative isolate min-h-dvh bg-night pt-[calc(var(--top)+3.3125rem)] pb-[calc(var(--bottom)+1rem)]">
+      <ClockStrip />
       <div aria-hidden className="fixed inset-0 -z-10 overflow-hidden bg-night">
         {backdrop}
       </div>
@@ -192,6 +194,7 @@ function MangaFrame({ coverUrl = "", imageReferer = "", children }: { coverUrl?:
         className="pointer-events-none fixed inset-0 z-10 overflow-hidden bg-night mask-[linear-gradient(#000_calc(var(--top)-3px),transparent_calc(var(--top)+25px))]"
       >
         {backdrop}
+        <div className="absolute inset-x-0 top-0 h-[calc(var(--top)+3px)] bg-linear-to-b from-night to-transparent" />
       </div>
       <BackLink
         href="/"

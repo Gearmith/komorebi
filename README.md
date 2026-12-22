@@ -101,4 +101,4 @@ npm run build     # production build
 
 ## Design
 
-Apple-like and led by the covers: neutral surfaces, one red accent, glass controls that float over the content, and the system type (San Francisco for the interface, New York for titles). Tokens and glass live in `src/app/globals.css`, for light and dark themes and for the three papers of the reader. The page reaches the top of the screen, so every screen keeps something dark behind the clock, which iOS writes in white. The interface is in Spanish.
+Apple-like and led by the covers: neutral surfaces, one red accent, glass controls that float over the content, and the system type (San Francisco for the interface, New York for titles). Tokens and glass live in `src/app/globals.css`, for light and dark themes and for the three papers of the reader. `ClockStrip` gives the bar with the clock its color on each screen, because iOS 26 blurs the top of pages that do not. The interface is in Spanish.
