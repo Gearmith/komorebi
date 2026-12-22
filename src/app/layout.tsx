@@ -10,8 +10,8 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "Komorebi",
-    // The covers reach the top of the screen; iOS writes the time over them in white.
-    statusBarStyle: "black-translucent",
+    // Not "black-translucent": iOS 26 blurs the top of the page under it. See `ClockStrip`.
+    statusBarStyle: "default",
     startupImage: LAUNCH_SCREENS.map(({ name, media }) => ({ url: `/splash/${name}?v=2`, media })),
   },
   // Next.js writes only the standard `mobile-web-app-capable`. iOS shows the

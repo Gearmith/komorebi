@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { ChevronLeft, LoaderCircle } from "lucide-react";
 import { BackLink } from "@/components/shell/BackLink";
+import { ClockStrip } from "@/components/shell/ClockStrip";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Feedback";
 import { chaptersToKeep } from "@/core/chapters/policy";
@@ -136,6 +137,7 @@ function ReaderFrame({ children }: { children: ReactNode }) {
   const { paper } = useLibrary().settings;
   return (
     <div data-reader="" {...paperAttributes(paper)} className="min-h-dvh bg-paper text-ink transition-colors duration-200">
+      <ClockStrip className="bg-black" />
       {/* The clock keeps a black strip of its own, whatever the paper. */}
       <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-10 h-[env(safe-area-inset-top)] bg-black" />
       {children}

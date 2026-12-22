@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BookOpen, Puzzle, SlidersHorizontal } from "lucide-react";
 import { ChapterTitle } from "@/components/manga/ChapterTitle";
 import { MangaCard, MangaRow, SectionHeading, Shelf, ShelfSkeleton } from "@/components/manga/MangaList";
+import { ClockStrip } from "@/components/shell/ClockStrip";
 import { buttonClasses } from "@/components/ui/Button";
 import { EmptyState, Skeleton } from "@/components/ui/Feedback";
 import { formatChapterDate } from "@/core/chapters/name";
@@ -64,10 +65,11 @@ function Today() {
       {latest ? (
         <>
           <ContinueHero entry={latest} />
+          <ClockStrip />
           <div aria-hidden className="clock-veil pointer-events-none fixed inset-x-0 top-0 z-20" />
         </>
       ) : (
-        <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[env(safe-area-inset-top)] bg-night" />
+        <ClockStrip className="bg-bg" />
       )}
       <header
         className={cn(

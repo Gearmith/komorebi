@@ -32,3 +32,4 @@ Decisions told to the owner: no chapter finishing date, no "Cambiar fuente", the
 - Found and fixed while checking: the end of the chapter is taller than the screen, so jumping to it did not mark the chapter as read.
 - Pending: Engram mirror. Real iPhone check of the status bar, glass and the pull to the next chapter.
 - 2026-12-22. iPhone video: when a card on Hoy opened its manga, the cover and the clock veil vanished for two frames. Only the masked elements did, so Hoy no longer uses masks. Not yet confirmed on the phone.
+- 2026-12-22, owner, verbatim: "Bien la barra blanca en la hora, problema, quedo borroso el hoy y el boton de ajustes". Cause: with `black-translucent` iOS 26 always blurs about the first 105pt. Changed to the default bar, colored by `ClockStrip` (rules read in github.com/rexdotsh/ios-pwa-top-blur). The icon must be added again. Not yet confirmed on the phone.
