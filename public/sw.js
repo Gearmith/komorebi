@@ -5,6 +5,8 @@
  */
 const SHELLS = "komorebi-shells-v1";
 const ASSETS = "komorebi-assets-v1";
+/** Chapters kept for reading offline. The app fills and empties it; see `src/lib/saved-chapters.ts`. */
+const CHAPTERS = "komorebi-chapters-v1";
 const SHELL_PATHS = ["/", "/discover", "/sources", "/settings", "/manga", "/read"];
 const ASSET_PREFIX = "/_next/static/";
 /** A few deployments' worth of files; the oldest ones go first. */
@@ -28,6 +30,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
   if (url.pathname.startsWith(ASSET_PREFIX)) event.respondWith(asset(request));
+  else if (url.pathname === "/api/img" && !url.searchParams.has("w")) event.respondWith(chapterPage(request));
   else if (request.mode === "navigate" && SHELL_PATHS.includes(url.pathname)) event.respondWith(page(event, url.pathname));
 });
 
@@ -49,6 +52,12 @@ async function asset(request) {
     await cache.put(request.url, copy).catch(() => undefined);
   }
   return response;
+}
+
+/** A chapter page: the saved copy, or the network. */
+async function chapterPage(request) {
+  const stored = await caches.match(request.url, { cacheName: CHAPTERS, ignoreVary: true }).catch(() => undefined);
+  return stored ?? fetch(request);
 }
 
 async function storeMissingShells() {

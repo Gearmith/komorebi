@@ -51,6 +51,11 @@
   color-scheme: dark;
 }
 
+@theme static {
+  /* Starts fast and settles slowly, like a sheet that is let go. */
+  --ease-settle: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -127,6 +132,55 @@ body {
   animation: rise 240ms ease-out both;
 }
 
+/* Sinks a little under the finger and settles when released. */
+@utility pressable {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 350ms var(--ease-settle);
+  &:active {
+    transform: scale(0.97);
+    transition-duration: 100ms;
+  }
+}
+
+/* An image that appears once it has loaded. `Cover` sets the mark. */
+@utility fade-in-loaded {
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+  &[data-loaded] {
+    opacity: 1;
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.7);
+  }
+  55% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@utility cover-glow {
+  mask-image: linear-gradient(to bottom, black 35%, transparent);
+}
+
+@utility animate-pop {
+  animation: pop 380ms var(--ease-settle);
+}
+
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@utility animate-fill {
+  animation: fill 700ms var(--ease-settle) 150ms backwards;
+}
+
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -144,6 +198,63 @@ body {
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/*
+ * Motion between screens. See `lib/view-motion`, which names the cover and
+ * says which screen change is running.
+ */
+.tab-bar {
+  view-transition-name: tab-bar;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(cover) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-settle);
+}
+
+[data-motion="cover"]::view-transition-old(root),
+[data-motion="cover"]::view-transition-new(root) {
+  animation-duration: 260ms;
+}
+
+@keyframes screen-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes reader-forward {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes reader-back {
+  to {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+[data-motion="reader-open"]::view-transition-old(root) {
+  animation: screen-out 400ms linear both;
+}
+[data-motion="reader-open"]::view-transition-new(root) {
+  animation: reader-forward 400ms var(--ease-settle) both;
+}
+/* The reader leaves on top of the page it uncovers. */
+[data-motion="reader-close"]::view-transition-old(root) {
+  z-index: 1;
+  animation: reader-back 320ms var(--ease-settle) both;
+}
+[data-motion="reader-close"]::view-transition-new(root) {
+  animation: none;
 }
 
 /* Launch screen of the installed app. See `components/shell/Splash`. */

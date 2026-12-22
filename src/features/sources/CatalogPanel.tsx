@@ -16,10 +16,10 @@ import { filterCatalog } from "@/core/catalog/filter";
 
 const PAGE_SIZE = 60;
 const ALL_LANGUAGES = "";
-const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
+const languageNames = new Intl.DisplayNames(["es"], { type: "language" });
 
 function languageLabel(code: string): string {
-  if (code === "all") return "Multiple languages";
+  if (code === "all") return "Varios idiomas";
   try {
     return `${languageNames.of(code) ?? code} (${code})`;
   } catch {
@@ -36,14 +36,14 @@ export function CatalogPanel({ onAddRepository }: { onAddRepository: () => void 
     return (
       <EmptyState
         icon={<Globe className="size-6" />}
-        title="Add a repository first"
+        title="Primero agrega un repositorio"
         action={
           <Button variant="primary" onClick={onAddRepository}>
-            Add a repository
+            Agregar un repositorio
           </Button>
         }
       >
-        The catalog shows the sources of your repositories.
+        El catálogo muestra las fuentes de tus repositorios.
       </EmptyState>
     );
   }
@@ -51,7 +51,7 @@ export function CatalogPanel({ onAddRepository }: { onAddRepository: () => void 
   return (
     <div className="flex flex-col gap-4">
       {repositories.length > 1 && (
-        <SelectField label="Repository" value={repository.url} onChange={(event) => setRepositoryUrlChoice(event.target.value)} className="sm:w-72">
+        <SelectField label="Repositorio" value={repository.url} onChange={(event) => setRepositoryUrlChoice(event.target.value)} className="sm:w-72">
           {repositories.map((option) => (
             <option key={option.url} value={option.url}>
               {option.name}
@@ -87,7 +87,7 @@ function RepositoryCatalog({ repository }: { repository: Repository }) {
   if (isLoading) return <Skeleton className="h-96 w-full" />;
   if (error || !data) {
     return (
-      <Notice tone="danger" title={`Could not load ${repository.name}`} action={<Button size="sm" onClick={() => mutate()}>Try again</Button>}>
+      <Notice tone="danger" title={`No se pudo cargar ${repository.name}`} action={<Button size="sm" onClick={() => mutate()}>Reintentar</Button>}>
         {describeError(error)}
       </Notice>
     );
@@ -115,13 +115,13 @@ function RepositoryCatalog({ repository }: { repository: Repository }) {
   return (
     <>
       <Notice>
-        Komorebi reads sources with its own engines. Each source is tested when you add it, so you know right away whether it can be read.
+        Komorebi lee las fuentes con sus propios motores. Cada una se prueba al agregarla, así sabes enseguida si se puede leer.
       </Notice>
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <SearchField
-          label="Search sources"
-          placeholder="Search sources"
+          label="Buscar fuentes"
+          placeholder="Buscar fuentes"
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
@@ -130,7 +130,7 @@ function RepositoryCatalog({ repository }: { repository: Repository }) {
           className="flex-1"
         />
         <SelectField
-          label="Language"
+          label="Idioma"
           hideLabel
           value={activeLanguage}
           onChange={(event) => {
@@ -139,7 +139,7 @@ function RepositoryCatalog({ repository }: { repository: Repository }) {
           }}
           className="sm:w-64"
         >
-          <option value={ALL_LANGUAGES}>All languages</option>
+          <option value={ALL_LANGUAGES}>Todos los idiomas</option>
           {languages.map((code) => (
             <option key={code} value={code}>
               {languageLabel(code)}
@@ -149,16 +149,16 @@ function RepositoryCatalog({ repository }: { repository: Repository }) {
       </div>
 
       <p aria-live="polite" className="text-sm text-ink-muted">
-        {matches.length} {matches.length === 1 ? "source" : "sources"}
-        {inOtherLanguages > 0 && `, ${inOtherLanguages} in other languages`}
+        {matches.length} {matches.length === 1 ? "fuente" : "fuentes"}
+        {inOtherLanguages > 0 && `, ${inOtherLanguages} en otros idiomas`}
       </p>
 
       {matches.length === 0 ? (
-        <EmptyState icon={<SearchX className="size-6" />} title="No sources match">
-          Try another name or language.
+        <EmptyState icon={<SearchX className="size-6" />} title="Ninguna fuente coincide">
+          Prueba con otro nombre o idioma.
         </EmptyState>
       ) : (
-        <ul aria-label="Catalog" className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+        <ul aria-label="Catálogo" className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
           {matches.slice(0, visibleCount).map((source) => {
             const installed = library.sources.some((candidate) => candidate.key === source.id);
             const incompatible = library.incompatible[source.id];
@@ -183,13 +183,13 @@ function RepositoryCatalog({ repository }: { repository: Repository }) {
                 {installed ? (
                   <Badge tone="positive">
                     <CircleCheck aria-hidden className="size-3.5" />
-                    Installed
+                    Instalada
                   </Badge>
                 ) : (
                   <>
                     {incompatible && !checking && <Badge tone="danger">{INCOMPATIBLE_LABELS[incompatible]}</Badge>}
                     <Button size="sm" variant={incompatible ? "ghost" : "secondary"} loading={checking} onClick={() => void onInstall(source)}>
-                      {checking ? "Testing" : incompatible ? "Test again" : "Add"}
+                      {checking ? "Probando" : incompatible ? "Probar de nuevo" : "Agregar"}
                     </Button>
                   </>
                 )}
@@ -201,7 +201,7 @@ function RepositoryCatalog({ repository }: { repository: Repository }) {
 
       {matches.length > visibleCount && (
         <div className="flex justify-center">
-          <Button onClick={() => setVisibleCount(visibleCount + PAGE_SIZE)}>Show more</Button>
+          <Button onClick={() => setVisibleCount(visibleCount + PAGE_SIZE)}>Ver más</Button>
         </div>
       )}
     </>

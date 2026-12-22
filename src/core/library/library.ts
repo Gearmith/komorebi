@@ -1,5 +1,7 @@
 import { isEngineId, type IncompatibleReason } from "../engines/types";
+import { CHAPTERS_AHEAD_OPTIONS } from "./types";
 import type {
+  ChaptersAhead,
   Favorite,
   InstalledSource,
   LibraryManga,
@@ -18,6 +20,7 @@ import type {
  */
 
 const THEMES: ThemePreference[] = ["system", "light", "dark"];
+const DEFAULT_CHAPTERS_AHEAD: ChaptersAhead = 3;
 const INCOMPATIBLE_REASONS: IncompatibleReason[] = ["unsupported", "blocked", "unreachable"];
 
 export function emptyLibrary(): LibraryState {
@@ -29,7 +32,7 @@ export function emptyLibrary(): LibraryState {
     favorites: [],
     progress: [],
     readChapters: {},
-    settings: { theme: "system", showAdultSources: false },
+    settings: { theme: "system", showAdultSources: false, chaptersAhead: DEFAULT_CHAPTERS_AHEAD },
   };
 }
 
@@ -237,6 +240,7 @@ export function parseLibraryState(data: unknown): LibraryState {
     settings: {
       theme: THEMES.includes(settings.theme as ThemePreference) ? (settings.theme as ThemePreference) : "system",
       showAdultSources: settings.showAdultSources === true,
+      chaptersAhead: CHAPTERS_AHEAD_OPTIONS.find((option) => option === settings.chaptersAhead) ?? DEFAULT_CHAPTERS_AHEAD,
     },
   };
 }

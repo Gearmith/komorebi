@@ -32,17 +32,17 @@ export async function apiGet<T>(url: string): Promise<T> {
   try {
     response = await fetch(url);
   } catch {
-    throw new ApiError("network", "You seem to be offline. Check your connection and try again.");
+    throw new ApiError("offline", "The request did not leave the device");
   }
   if (response.status === 401) {
     // The page may come from the device, so reloading it would not ask for the password.
     const here = window.location.pathname + window.location.search;
     window.location.replace(`/login?${new URLSearchParams({ next: here })}`);
-    throw new ApiError("unauthorized", "Your session ended. Sign in again.");
+    throw new ApiError("unauthorized", "The session ended");
   }
   const body = (await response.json().catch(() => null)) as { error?: { kind: string; message: string } } | null;
   if (!response.ok || !body) {
-    throw new ApiError(body?.error?.kind ?? "http", body?.error?.message ?? "The request failed. Try again.");
+    throw new ApiError(body?.error?.kind ?? "http", body?.error?.message ?? "The request failed");
   }
   return body as T;
 }
@@ -84,12 +84,20 @@ export function coverUrl(url: string, referer: string): string {
   return url ? withParams("/api/img", { u: url, r: referer, w: COVER_WIDTH }) : "";
 }
 
-/** User-facing explanation for an API failure. */
+const ERROR_MESSAGES: Record<string, string> = {
+  offline: "Parece que no hay conexión. Revísala e inténtalo de nuevo.",
+  unauthorized: "Tu sesión terminó. Vuelve a entrar.",
+  blocked: "Este sitio bloquea los lectores automáticos por ahora. Inténtalo más tarde o usa otra fuente.",
+  timeout: "La fuente tardó demasiado en responder. Inténtalo de nuevo.",
+  network: "No se pudo conectar con la fuente. Inténtalo de nuevo.",
+  http: "La fuente respondió con un error. Inténtalo más tarde.",
+  "not-found": "La fuente ya no tiene este contenido.",
+  parse: "La respuesta no tiene el formato esperado. Puede que el sitio haya cambiado.",
+  "unsafe-url": "Esa dirección no se puede usar. Revisa que sea un sitio público con https://",
+  "bad-request": "La dirección no es válida. Revísala e inténtalo de nuevo.",
+};
+
+/** User-facing explanation for an API failure. The API's own message is for developers. */
 export function describeError(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (error.kind === "blocked") return "This site blocks automated readers right now. Try again later or use another source.";
-    if (error.kind === "timeout") return "The source took too long to answer. Try again.";
-    return error.message;
-  }
-  return "Something went wrong. Try again.";
+  return (error instanceof ApiError && ERROR_MESSAGES[error.kind]) || "Algo salió mal. Inténtalo de nuevo.";
 }

@@ -13,15 +13,15 @@ export type SourceCandidate = Omit<InstalledSource, "engine">;
 export type InstallResult = { installed: true } | { installed: false; message: string };
 
 export const INCOMPATIBLE_LABELS = {
-  unsupported: "Not supported yet",
-  blocked: "Blocked by the site",
-  unreachable: "Site unreachable",
+  unsupported: "Aún no compatible",
+  blocked: "Bloqueada por el sitio",
+  unreachable: "El sitio no responde",
 } as const;
 
 const INCOMPATIBLE_MESSAGES = {
-  unsupported: "Komorebi has no engine for this site yet.",
-  blocked: "The site blocks automated readers, so it cannot be read from here.",
-  unreachable: "The site did not answer. It may be down; try again later.",
+  unsupported: "Komorebi aún no tiene un motor para este sitio.",
+  blocked: "El sitio bloquea los lectores automáticos, así que no se puede leer desde aquí.",
+  unreachable: "El sitio no respondió. Puede estar caído; inténtalo más tarde.",
 } as const;
 
 /**

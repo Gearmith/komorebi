@@ -7,10 +7,10 @@ import { Compass, Library, Puzzle, Settings } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Library", Icon: Library },
-  { href: "/discover", label: "Discover", Icon: Compass },
-  { href: "/sources", label: "Sources", Icon: Puzzle },
-  { href: "/settings", label: "Settings", Icon: Settings },
+  { href: "/", label: "Biblioteca", Icon: Library },
+  { href: "/discover", label: "Descubrir", Icon: Compass },
+  { href: "/sources", label: "Fuentes", Icon: Puzzle },
+  { href: "/settings", label: "Ajustes", Icon: Settings },
 ];
 
 function isActive(pathname: string, href: string): boolean {
@@ -21,6 +21,7 @@ function isActive(pathname: string, href: string): boolean {
 /** App frame: a side rail on wide screens, a bottom bar on phones. */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const activeIndex = NAV_ITEMS.findIndex(({ href }) => isActive(pathname, href));
   useEffect(() => {
     // Reaching the shell means the reader is signed in, so pages can be stored.
     navigator.serviceWorker?.ready.then((registration) => registration.active?.postMessage("store-shells"));
@@ -31,10 +32,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         href="#content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-accent focus:px-4 focus:py-2 focus:text-on-accent"
       >
-        Skip to content
+        Ir al contenido
       </a>
 
-      <nav aria-label="Main" className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 border-r border-line px-4 py-8 md:flex">
+      <nav aria-label="Principal" className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-1 border-r border-line px-4 py-8 md:flex">
         <Link href="/" className="mb-8 px-3 font-display text-2xl font-medium tracking-tight">
           Komorebi
         </Link>
@@ -61,21 +62,31 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-safe backdrop-blur md:hidden">
-        <ul className="mx-auto flex max-w-md">
+      <nav aria-label="Principal" className="tab-bar fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-safe backdrop-blur md:hidden">
+        <ul className="relative mx-auto flex max-w-md">
+          {activeIndex >= 0 && (
+            <li
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 left-0 flex w-1/4 flex-col items-center justify-center gap-0.5 transition-transform duration-350 ease-settle"
+              style={{ transform: `translateX(${activeIndex * 100}%)` }}
+            >
+              <span className="h-7 w-14 rounded-full bg-accent-soft" />
+              <span className="h-4" />
+            </li>
+          )}
           {NAV_ITEMS.map(({ href, label, Icon }) => {
             const active = isActive(pathname, href);
             return (
-              <li key={href} className="flex-1">
+              <li key={href} className="relative flex-1">
                 <Link
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors duration-200",
+                    "pressable flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors duration-200",
                     active ? "text-accent-strong" : "text-ink-muted",
                   )}
                 >
-                  <span className={cn("flex h-7 w-14 items-center justify-center rounded-full transition-colors duration-200", active && "bg-accent-soft")}>
+                  <span className="flex h-7 w-14 items-center justify-center">
                     <Icon aria-hidden className="size-5" />
                   </span>
                   {label}

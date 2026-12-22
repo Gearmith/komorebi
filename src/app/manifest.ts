@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Komorebi",
     short_name: "Komorebi",
-    description: "A calm, personal manga reader.",
+    description: "Un lector de manga personal y tranquilo.",
     id: "/",
     start_url: "/",
     display: "standalone",
