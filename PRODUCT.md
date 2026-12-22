@@ -21,12 +21,13 @@ Runs on Vercel alone, with no database: the library lives in the browser and can
 ## Capabilities and Constraints
 
 - Interface text is in neutral Spanish. Titles, genres and chapter names stay as the source writes them.
+- Titles of unread chapters stay hidden until the reader asks for them: they often tell the story.
 - Sources that block Vercel cannot be read.
 - Chapters kept on the phone must never fill it: they have a size limit and are removed as the reading advances.
 
 ## Brand Commitments
 
-- Name: Komorebi. Style: warm minimalism, with paper neutrals and one terracotta accent.
+- Name: Komorebi. Style: native to the iPhone, with system type, neutral surfaces, floating glass and one red accent.
 - Personality, in the owner's words: "Algo como lo que haría Apple". Motion is continuous, answers to the touch and never makes the reader wait.
 
 ## Product Principles

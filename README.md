@@ -12,9 +12,9 @@ A calm, personal manga reader that runs on Vercel alone. It lists the sources of
    ```
 
 2. Open <http://localhost:3000>.
-3. Go to **Fuentes → Repositorios** and choose **Usar el repositorio de Keiyoushi**.
+3. Go to **Hoy → Ajustes → Fuentes → Repositorios** and choose **Usar el repositorio de Keiyoushi**.
 4. In **Catálogo**, add a source (for example InManga or MangaDex). It is tested before it is added.
-5. Go to **Descubrir**, open a manga and start reading.
+5. Go to **Buscar**, open a manga and start reading.
 
 Requires Node.js 20.9 or newer.
 
@@ -68,14 +68,15 @@ Favorites, reading progress and installed sources are stored in the browser (`lo
 | `src/core/catalog` | Decodes the repository `index.pb` (gzip protobuf) |
 | `src/core/engines` | The `SourceEngine` port, one file per engine, engine detection, the safe HTTP client |
 | `src/core/library` | Favorites, progress and sources as pure functions over an immutable state |
-| `src/core/chapters` | Which chapters stay saved on the device, and which go when space runs out |
+| `src/core/chapters` | Which chapters stay saved on the device, and how names and dates are shown |
 | `src/core/security` | URL safety checks (no private network addresses) and the access gate |
 | `src/app/api` | Route handlers: repository, source (browse, search, manga, pages, detect), image proxy, access |
-| `src/features` | One folder per screen: library, discover, sources, manga, reader, settings, access |
-| `src/components` | Shared UI: shell, buttons, fields, feedback, manga cards |
+| `src/features` | One folder per screen: today, library, discover, sources, manga, reader, settings, access |
+| `src/components` | Shared UI: shell, buttons, fields, feedback, covers, lists and shelves of manga |
 | `src/proxy.ts` | Runs the access gate before every page and API route |
 | `public/sw.js` | Service worker: opens the app from the device and refreshes it in the background; keeps the last 400 covers |
 | `src/lib/view-motion.ts` | Motion between screens: covers that grow into their page, the reader opening and closing |
+| `src/lib/series-store.ts` | How many chapters each manga has and its newest one, checked on opening for the followed manga |
 | `src/lib/liquid-glass.ts` | WebGL glass that bends the cover behind it; `GlassOverImage` places it and falls back to a blur |
 | `src/core/navigation` | Pages visited in the tab, so Back goes to the parent page and never into the reader |
 | `src/core/brand` | Launch images and icons, drawn at build time |
@@ -100,4 +101,4 @@ npm run build     # production build
 
 ## Design
 
-Warm minimalism: paper-toned neutrals, one terracotta accent, a serif display face (Fraunces) with a sans body (DM Sans), soft radii and almost no shadow. Tokens live in `src/app/globals.css`, for light and dark themes. The reader is always dark. The interface is in Spanish.
+Apple-like and led by the covers: neutral surfaces, one red accent, glass controls that float over the content, and the system type (San Francisco for the interface, New York for titles). Tokens and glass live in `src/app/globals.css`, for light and dark themes and for the three papers of the reader. The page reaches the top of the screen, so every screen keeps something dark behind the clock, which iOS writes in white. The interface is in Spanish.

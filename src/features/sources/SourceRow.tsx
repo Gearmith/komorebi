@@ -26,7 +26,7 @@ export function SourceRow({ name, lang, baseUrl, iconUrl, badges, message, child
   return (
     <li className="px-4 py-2.5">
       <div className="flex items-center gap-3">
-        <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-muted font-display text-lg text-ink-muted">
+        <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-raised text-lg font-semibold text-ink-muted">
           {iconUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- tiny third-party icon, not worth an optimization request
             <img src={iconUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" />

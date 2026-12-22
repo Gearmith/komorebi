@@ -9,7 +9,7 @@ const ASSETS = "komorebi-assets-v1";
 const CHAPTERS = "komorebi-chapters-v1";
 /** Covers, so they are there as soon as it opens. */
 const COVERS = "komorebi-covers-v1";
-const SHELL_PATHS = ["/", "/discover", "/sources", "/settings", "/manga", "/read"];
+const SHELL_PATHS = ["/", "/library", "/discover", "/sources", "/settings", "/manga", "/read"];
 const ASSET_PREFIX = "/_next/static/";
 /** A few deployments' worth of files; the oldest ones go first. */
 const MAX_ASSETS = 160;

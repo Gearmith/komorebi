@@ -1,114 +1,156 @@
 "use client";
 
-import { useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { BookOpen, Heart, Puzzle } from "lucide-react";
-import { MangaCard, MangaGrid, MangaGridSkeleton } from "@/components/manga/MangaCard";
-import { PageHeader } from "@/components/shell/AppShell";
+import { ArrowDownWideNarrow, BookOpen } from "lucide-react";
+import { ChapterTitle } from "@/components/manga/ChapterTitle";
+import { MangaCard, MangaGridSkeleton, MangaRow, SectionHeading, Shelf } from "@/components/manga/MangaList";
+import { ReaderLink } from "@/components/manga/ReaderLink";
+import { SheetPage } from "@/components/shell/SheetPage";
 import { buttonClasses } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/Feedback";
-import { findProgress, mangaKey } from "@/core/library/library";
-import { sourceUrl } from "@/lib/api";
-import { loadPages } from "@/lib/saved-chapters";
-import { apiGetAndStore, preloadApi } from "@/lib/stored-responses";
-import { ContinueCard } from "./ContinueCard";
+import { PlayIcon } from "@/components/ui/Icons";
+import { ProgressBar } from "@/components/ui/ProgressBar";
+import { countRead, mangaKey } from "@/core/library/library";
+import { followedManga } from "@/core/library/series";
+import type { MangaRef } from "@/core/library/types";
+import { useSeries } from "@/lib/series-store";
 import { useLibrary, useLibraryReady } from "./store";
 
-const CONTINUE_READING_LIMIT = 12;
+const CONTINUE_READING_LIMIT = 5;
 
 export function LibraryView() {
   const library = useLibrary();
   const ready = useLibraryReady();
-
-  // Most visits continue the last manga: have its chapter ready before the tap.
-  const latest = library.progress[0];
-  const latestSource = library.sources.find((source) => source.key === latest?.sourceKey);
-  const pagesUrl = latest && latestSource ? sourceUrl("pages", latestSource, { chapter: latest.chapterId }) : null;
-  const mangaUrl = latest && latestSource ? sourceUrl("manga", latestSource, { id: latest.mangaId }) : null;
-  useEffect(() => {
-    if (pagesUrl) preloadApi(pagesUrl, loadPages);
-    if (mangaUrl) preloadApi(mangaUrl, apiGetAndStore);
-  }, [pagesUrl, mangaUrl]);
+  const series = useSeries();
+  const [byTitle, setByTitle] = useState(false);
 
   if (!ready) {
     return (
-      <>
-        <PageHeader title="Biblioteca" />
-        <MangaGridSkeleton count={6} />
-      </>
+      <SheetPage title="Biblioteca">
+        <div className="mt-5">
+          <MangaGridSkeleton count={6} />
+        </div>
+      </SheetPage>
     );
   }
 
-  const { sources, favorites, progress } = library;
-  const others = progress.slice(1, CONTINUE_READING_LIMIT);
-  if (sources.length === 0 && favorites.length === 0 && progress.length === 0) {
+  const { favorites, progress } = library;
+  const all = followedManga(library);
+  if (all.length === 0) {
     return (
-      <>
-        <PageHeader title="Biblioteca" />
+      <SheetPage title="Biblioteca">
         <EmptyState
-          icon={<Puzzle className="size-6" />}
-          title="Te damos la bienvenida a Komorebi"
+          icon={<BookOpen className="size-10" strokeWidth={1.6} />}
+          title="Todavía no lees nada"
           action={
-            <Link href="/sources" className={buttonClasses("primary")}>
-              Agregar la primera fuente
+            <Link href="/discover" className={buttonClasses("primary", "lg")}>
+              Buscar un manga
             </Link>
           }
         >
-          Agrega un repositorio y elige las fuentes que quieres leer.
+          Lo que leas y lo que marques con la estrella queda aquí.
         </EmptyState>
-      </>
+      </SheetPage>
     );
   }
 
-  return (
-    <>
-      <PageHeader title="Biblioteca" />
+  /** Chapters read out of the known total; `null` while the total is not known. */
+  const reading = (ref: MangaRef) => {
+    const total = series[mangaKey(ref)]?.total;
+    if (!total) return null;
+    const read = Math.min(countRead(library, ref), total);
+    return { value: read / total, label: read === total ? "Al día" : `${read} de ${total}` };
+  };
+  const sorted = byTitle ? all.toSorted((a, b) => a.title.localeCompare(b.title, "es")) : all;
 
-      {latest && (
-        <section aria-labelledby="continue-heading" className="mb-10">
-          <h2 id="continue-heading" className="sr-only">
-            Seguir leyendo
-          </h2>
-          <ContinueCard entry={latest} />
-          {others.length > 0 && (
-            <ul aria-label="Otros mangas que estás leyendo" className="-mx-4 mt-5 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-8 sm:scroll-px-8 sm:px-8">
-              {others.map((entry) => (
-                <li key={mangaKey(entry)} className="w-28 shrink-0 snap-start sm:w-36">
-                  <MangaCard manga={entry} chapterId={entry.chapterId} caption={entry.chapterName} />
-                </li>
-              ))}
-            </ul>
-          )}
+  return (
+    <SheetPage
+      title="Biblioteca"
+      actions={
+        <button
+          type="button"
+          aria-pressed={byTitle}
+          aria-label="Ordenar por título"
+          onClick={() => setByTitle(!byTitle)}
+          className="pressable flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface-muted aria-pressed:text-accent"
+        >
+          <ArrowDownWideNarrow aria-hidden className="size-5.5" />
+        </button>
+      }
+    >
+      {progress.length > 0 && (
+        <section aria-labelledby="continue-heading" className="mt-3.5">
+          <SectionHeading id="continue-heading">Seguir leyendo</SectionHeading>
+          <ul className="mt-2">
+            {progress.slice(0, CONTINUE_READING_LIMIT).map((entry) => {
+              const read = reading(entry);
+              return (
+                <MangaRow
+                  key={mangaKey(entry)}
+                  manga={entry}
+                  coverClassName="w-18 [--cover-radius:0.5rem]"
+                  action={
+                    <ReaderLink
+                      manga={entry}
+                      chapterId={entry.chapterId}
+                      aria-label={`Continuar ${entry.title}`}
+                      className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-muted"
+                    >
+                      <PlayIcon className="ml-0.5 h-4 w-3.5" />
+                    </ReaderLink>
+                  }
+                >
+                  <p className="mt-0.5 line-clamp-2 text-[0.9375rem] leading-5">
+                    <ChapterTitle name={entry.chapterName} />
+                  </p>
+                  <ProgressBar value={read?.value ?? (entry.page + 1) / Math.max(entry.pageCount, 1)} className="mt-2 mb-1" />
+                  <p className="text-[0.8125rem] leading-4.5 text-ink-muted tabular-nums">
+                    {read ? `${read.label}${read.value < 1 ? " leídos" : ""}` : `Página ${entry.page + 1} de ${entry.pageCount}`}
+                  </p>
+                </MangaRow>
+              );
+            })}
+          </ul>
         </section>
       )}
 
-      <section aria-labelledby="favorites-heading">
-        <h2 id="favorites-heading" className="mb-3 font-display text-xl font-medium">
-          Favoritos
-        </h2>
-        {favorites.length === 0 ? (
-          <EmptyState
-            icon={<Heart className="size-6" />}
-            title="Aún no tienes favoritos"
-            action={
-              <Link href="/discover" className={buttonClasses("primary")}>
-                <BookOpen aria-hidden className="size-4" />
-                Descubrir mangas
-              </Link>
-            }
-          >
-            Toca el corazón de un manga para guardarlo aquí.
-          </EmptyState>
-        ) : (
-          <MangaGrid label="Favoritos">
-            {favorites.map((favorite) => (
-              <li key={mangaKey(favorite)}>
-                <MangaCard manga={favorite} caption={findProgress(library, favorite)?.chapterName} />
-              </li>
-            ))}
-          </MangaGrid>
-        )}
+      {favorites.length > 0 && (
+        <section aria-labelledby="favorites-heading" className="mt-5">
+          <SectionHeading id="favorites-heading">Favoritos</SectionHeading>
+          <Shelf label="Favoritos">
+            {favorites.map((favorite) => {
+              const read = reading(favorite);
+              return (
+                <li key={mangaKey(favorite)} className="w-28 shrink-0 snap-start [--cover-radius:0.5rem]">
+                  <MangaCard manga={favorite}>
+                    {read && (
+                      <>
+                        <ProgressBar value={read.value} className="mt-2.5" />
+                        <p className="mt-1 text-[0.8125rem] leading-4.5 text-ink-muted tabular-nums">{read.label}</p>
+                      </>
+                    )}
+                    {!read && <p className="mt-2 line-clamp-2 text-[0.8125rem] leading-4.5 text-ink-muted">{favorite.title}</p>}
+                  </MangaCard>
+                </li>
+              );
+            })}
+          </Shelf>
+        </section>
+      )}
+
+      <section aria-labelledby="all-heading" className="mt-3">
+        <SectionHeading id="all-heading" action={<span className="text-[0.8125rem] text-ink-muted">{byTitle ? "Por título" : "Por lectura"}</span>}>
+          Todas las series
+        </SectionHeading>
+        <ul className="mt-2">
+          {sorted.map((manga) => (
+            <MangaRow key={mangaKey(manga)} manga={manga} coverClassName="w-10 [--cover-radius:0.3125rem]">
+              <p className="text-[0.8125rem] leading-4.5 text-ink-muted tabular-nums">{reading(manga)?.label ?? "Sin leer"}</p>
+            </MangaRow>
+          ))}
+        </ul>
       </section>
-    </>
+    </SheetPage>
   );
 }

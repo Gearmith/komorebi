@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { PageHeader } from "@/components/shell/AppShell";
+import { SheetPage } from "@/components/shell/SheetPage";
 import { Skeleton } from "@/components/ui/Feedback";
 import { Segmented } from "@/components/ui/Fields";
 import { useLibrary, useLibraryReady } from "@/features/library/store";
@@ -25,27 +25,23 @@ export function SourcesView() {
 
   if (!ready) {
     return (
-      <>
-        <PageHeader title="Fuentes" />
-        <Skeleton className="h-64 w-full" />
-      </>
+      <SheetPage title="Fuentes" back="/settings">
+        <Skeleton className="mt-5 h-64 w-full" />
+      </SheetPage>
     );
   }
 
   // A new reader starts where the first step is: adding a repository.
-  const fallbackTab: Tab = library.repositories.length === 0 ? "repositories" : library.sources.length === 0 ? "catalog" : "installed";
+  const fallbackTab: Tab = library.sources.length > 0 ? "installed" : library.repositories.length === 0 ? "repositories" : "catalog";
   const tab = TABS.find((option) => option.value === params.get("tab"))?.value ?? fallbackTab;
   const showTab = (next: Tab) => router.replace(`/sources?tab=${next}`, { scroll: false });
 
   return (
-    <>
-      <PageHeader title="Fuentes" description="Los repositorios listan fuentes. Agrega las que quieras leer." />
-      <div className="mb-6">
-        <Segmented label="Sección" value={tab} options={TABS} onChange={showTab} />
-      </div>
+    <SheetPage title="Fuentes" back="/settings">
+      <Segmented label="Sección" value={tab} options={TABS} onChange={showTab} className="mt-5 mb-5" />
       {tab === "installed" && <InstalledPanel onBrowseCatalog={() => showTab("catalog")} />}
       {tab === "catalog" && <CatalogPanel onAddRepository={() => showTab("repositories")} />}
       {tab === "repositories" && <RepositoriesPanel onAdded={() => showTab("catalog")} />}
-    </>
+    </SheetPage>
   );
 }

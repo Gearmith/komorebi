@@ -5,9 +5,9 @@ import { cn } from "@/lib/cn";
 type Tone = "info" | "positive" | "danger";
 
 const TONES: Record<Tone, { classes: string; Icon: typeof Info }> = {
-  info: { classes: "border-line bg-surface-muted text-ink", Icon: Info },
-  positive: { classes: "border-positive/30 bg-positive-soft text-ink", Icon: CircleCheck },
-  danger: { classes: "border-danger/30 bg-danger-soft text-ink", Icon: TriangleAlert },
+  info: { classes: "bg-surface text-ink", Icon: Info },
+  positive: { classes: "bg-positive-soft text-ink", Icon: CircleCheck },
+  danger: { classes: "bg-danger-soft text-ink", Icon: TriangleAlert },
 };
 
 interface NoticeProps {
@@ -24,11 +24,11 @@ export function Notice({ tone = "info", title, children, action, className }: No
   return (
     <div
       role={tone === "danger" ? "alert" : "status"}
-      className={cn("flex items-start gap-3 rounded-card border px-4 py-3 text-sm", classes, className)}
+      className={cn("flex items-start gap-3 rounded-card px-4 py-3.5 text-[0.9375rem]", classes, className)}
     >
       <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", tone === "danger" && "text-danger", tone === "positive" && "text-positive")} />
       <div className="min-w-0 flex-1">
-        {title && <p className="font-medium">{title}</p>}
+        {title && <p className="font-semibold">{title}</p>}
         <div className="text-ink-muted">{children}</div>
       </div>
       {action}
@@ -45,13 +45,13 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon, title, children, action }: EmptyStateProps) {
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-16 text-center">
-      <div aria-hidden className="flex size-14 items-center justify-center rounded-full bg-accent-soft text-accent">
+    <div className="mx-auto flex max-w-md flex-col items-center gap-1.5 px-4 py-14 text-center">
+      <div aria-hidden className="mb-3 text-accent">
         {icon}
       </div>
-      <h2 className="font-display text-xl font-medium">{title}</h2>
-      <p className="text-ink-muted">{children}</p>
-      {action && <div className="mt-2">{action}</div>}
+      <h2 className="text-lg font-semibold">{title}</h2>
+      <p className="text-[0.9375rem] leading-5 text-ink-muted">{children}</p>
+      {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
@@ -66,7 +66,7 @@ interface BadgeProps {
 }
 
 const BADGE_TONES = {
-  neutral: "bg-surface-muted text-ink-muted",
+  neutral: "bg-track/60 text-ink-muted",
   accent: "bg-accent-soft text-accent-strong",
   positive: "bg-positive-soft text-positive",
   danger: "bg-danger-soft text-danger",
@@ -74,7 +74,7 @@ const BADGE_TONES = {
 
 export function Badge({ tone = "neutral", children }: BadgeProps) {
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap", BADGE_TONES[tone])}>
+    <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", BADGE_TONES[tone])}>
       {children}
     </span>
   );

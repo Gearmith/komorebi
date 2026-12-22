@@ -1,5 +1,5 @@
-import { LibraryView } from "@/features/library/LibraryView";
+import { TodayView } from "@/features/today/TodayView";
 
-export default function LibraryPage() {
-  return <LibraryView />;
+export default function TodayPage() {
+  return <TodayView />;
 }
