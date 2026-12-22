@@ -31,3 +31,4 @@ Decisions told to the owner: no chapter finishing date, no "Cambiar fuente", the
 - 2026-12-22. All tasks done inline. RED seen for T1 before the code. 217 unit tests, types, lint and build pass. In Chrome at 393x852 with the safe areas of the phone: every screen compared with the design in both themes; next chapter, resume on the saved page, launch mark, covers offline and flicker checked again.
 - Found and fixed while checking: the end of the chapter is taller than the screen, so jumping to it did not mark the chapter as read.
 - Pending: Engram mirror. Real iPhone check of the status bar, glass and the pull to the next chapter.
+- 2026-12-22. iPhone video: when a card on Hoy opened its manga, the cover and the clock veil vanished for two frames. Only the masked elements did, so Hoy no longer uses masks. Not yet confirmed on the phone.

@@ -273,12 +273,14 @@ body {
     inset -1px -1px 0 rgb(255 255 255 / 0.16);
 }
 
-/* Keeps white text and the clock readable over whatever scrolls behind them. */
+/*
+ * Keeps white text and the clock readable over whatever scrolls behind them.
+ * It has no mask: iOS drops masked elements for a moment when a cover starts to
+ * grow into its page, and the screen flashes.
+ */
 @utility clock-veil {
-  height: calc(var(--top) + 5px);
-  background: linear-gradient(rgb(12 14 19 / 0.78), rgb(12 14 19 / 0.62) 75%, rgb(12 14 19 / 0));
-  backdrop-filter: blur(12px) saturate(1.4);
-  mask-image: linear-gradient(#000 78%, transparent);
+  height: calc(var(--top) + 1rem);
+  background: linear-gradient(rgb(12 14 19 / 0.8), rgb(12 14 19 / 0.64) 65%, rgb(12 14 19 / 0));
 }
 
 /* The strip behind the clock, cut below by the round corners of the sheet. */
