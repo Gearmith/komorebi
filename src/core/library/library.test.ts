@@ -14,8 +14,10 @@ import {
   removeRepository,
   saveProgress,
   setChapterRead,
+  setChaptersRead,
   toggleFavorite,
   uninstallSource,
+  unreadBefore,
   updateSettings,
 } from "./library";
 import type { InstalledSource, LibraryManga } from "./types";
@@ -174,6 +176,26 @@ describe("read chapters", () => {
 
     expect(isChapterRead(state, onePiece, "c1")).toBe(false);
     expect(isChapterRead(state, onePiece, "c2")).toBe(true);
+  });
+});
+
+describe("chapters before another", () => {
+  // Newest first, as the sources list them.
+  const chapters = ["c4", "c3", "c2", "c1"].map((id) => ({ id }));
+
+  it("finds the unread ones, without the chapter itself or the newer ones", () => {
+    const state = setChapterRead(emptyLibrary(), onePiece, "c2", true);
+    expect(unreadBefore(state, onePiece, chapters, "c3")).toEqual(["c1"]);
+    expect(unreadBefore(state, onePiece, chapters, "c1")).toEqual([]);
+    expect(unreadBefore(state, onePiece, chapters, "gone")).toEqual([]);
+  });
+
+  it("marks them together, and undoing leaves what was read before", () => {
+    const before = setChapterRead(emptyLibrary(), onePiece, "c2", true);
+    const marked = setChaptersRead(before, onePiece, ["c1", "c2"], true);
+    expect(marked.readChapters[mangaKey(onePiece)]).toEqual(["c2", "c1"]);
+    expect(setChaptersRead(marked, onePiece, ["c1"], false)).toEqual(before);
+    expect(setChaptersRead(marked, onePiece, ["c1", "c2"], true)).toBe(marked);
   });
 });
 

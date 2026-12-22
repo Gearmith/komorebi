@@ -141,11 +141,28 @@ export function isChapterRead(state: LibraryState, ref: MangaRef, chapterId: str
 }
 
 export function setChapterRead(state: LibraryState, ref: MangaRef, chapterId: string, read: boolean): LibraryState {
+  return setChaptersRead(state, ref, [chapterId], read);
+}
+
+export function setChaptersRead(state: LibraryState, ref: MangaRef, chapterIds: readonly string[], read: boolean): LibraryState {
   const key = mangaKey(ref);
   const current = state.readChapters[key] ?? [];
-  const without = current.filter((id) => id !== chapterId);
-  if (read && without.length !== current.length) return state;
-  return { ...state, readChapters: { ...state.readChapters, [key]: read ? [...current, chapterId] : without } };
+  const known = new Set(current);
+  const changed = new Set(chapterIds.filter((id) => known.has(id) !== read));
+  if (changed.size === 0) return state;
+  return { ...state, readChapters: { ...state.readChapters, [key]: read ? [...current, ...changed] : current.filter((id) => !changed.has(id)) } };
+}
+
+/**
+ * The unread chapters that come before one.
+ *
+ * @param chapters Newest first, as the sources list them.
+ */
+export function unreadBefore(state: LibraryState, ref: MangaRef, chapters: readonly { id: string }[], chapterId: string): string[] {
+  const index = chapters.findIndex((chapter) => chapter.id === chapterId);
+  if (index < 0) return [];
+  const read = new Set(state.readChapters[mangaKey(ref)]);
+  return chapters.slice(index + 1).flatMap(({ id }) => (read.has(id) ? [] : [id]));
 }
 
 // --- Settings ---
