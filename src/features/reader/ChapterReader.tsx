@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { BackLink } from "@/components/shell/BackLink";
 import { ArrowLeft, ChevronLeft, ChevronRight, ImageOff } from "lucide-react";
@@ -18,6 +18,8 @@ import { leaveReader } from "@/lib/view-motion";
 const HIDE_CONTROLS_AFTER_PX = 12;
 /** Scrolling caused by the page slider must not hide the controls being used. */
 const SLIDER_SCROLL_GRACE_MS = 800;
+/** How long the previous chapter's scrolling gets to stop. */
+const SETTLE_MS = 160;
 /** Pages requested ahead of the one in view, so they are there when the reader arrives. */
 const PAGES_AHEAD = 5;
 
@@ -57,6 +59,7 @@ export function ChapterReader({
   const [initialPage] = useState(savedPage);
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [controlsVisible, setControlsVisible] = useState(true);
+  const main = useRef<HTMLElement>(null);
   const pageElements = useRef<(HTMLDivElement | null)[]>([]);
   const ignoreScrollUntil = useRef(0);
 
@@ -67,10 +70,19 @@ export function ChapterReader({
   // Start where the reader left off (or at the top of a new chapter), then
   // follow the page that crosses the middle of the screen. The router keeps a
   // chapter alive after leaving it, so the page is read again on every return.
-  useEffect(() => {
-    const startPage = savedPage();
-    if (startPage > 0) pageElements.current[startPage]?.scrollIntoView({ block: "start" });
-    else window.scrollTo(0, 0);
+  useLayoutEffect(() => {
+    const strip = main.current;
+    if (!strip) return;
+    // The chapter before may still be moving: on iOS a flick that has not ended
+    // takes the scroll back to where it was. Folding the strip to one screen
+    // leaves it nowhere to go; the pages open once it is still.
+    strip.style.height = "100dvh";
+    strip.style.overflow = "hidden";
+    window.scrollTo(0, 0);
+    const unfold = () => {
+      strip.style.removeProperty("height");
+      strip.style.removeProperty("overflow");
+    };
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -79,8 +91,19 @@ export function ChapterReader({
       },
       { rootMargin: "-50% 0px -50% 0px" },
     );
-    for (const element of pageElements.current) if (element) observer.observe(element);
-    return () => observer.disconnect();
+    const timer = setTimeout(() => {
+      unfold();
+      const startPage = savedPage();
+      if (startPage > 0) pageElements.current[startPage]?.scrollIntoView({ block: "start" });
+      else window.scrollTo(0, 0);
+      // Only now: a page passing by meanwhile must not count as read.
+      for (const element of pageElements.current) if (element) observer.observe(element);
+    }, SETTLE_MS);
+    return () => {
+      clearTimeout(timer);
+      unfold();
+      observer.disconnect();
+    };
   }, [savedPage, pages.length]);
 
   // Remember the position on every page change, so nothing is lost if the tab closes.
@@ -149,7 +172,7 @@ export function ChapterReader({
         </div>
       </header>
 
-      <main onClick={() => setControlsVisible((visible) => !visible)} className="mx-auto max-w-3xl pt-16 pb-8">
+      <main ref={main} onClick={() => setControlsVisible((visible) => !visible)} className="mx-auto max-w-3xl pt-16 pb-8">
         {pages.map((url, index) => (
           <ReaderPage
             key={url}
