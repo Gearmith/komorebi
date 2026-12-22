@@ -14,7 +14,8 @@ const VARIANT_CLASSES: Record<Variant, string> = {
 /** Shared look of buttons, for links that must look like one. */
 export function buttonClasses(variant: Variant = "secondary", size: "md" | "sm" = "md"): string {
   return cn(
-    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-full font-medium transition-colors duration-200",
+    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-full font-medium",
+    "[-webkit-tap-highlight-color:transparent] transition-[color,background-color,transform] duration-200 ease-settle active:scale-[0.96]",
     "disabled:cursor-not-allowed disabled:opacity-55",
     size === "md" ? "min-h-11 px-5 text-[0.95rem]" : "min-h-11 px-4 text-sm sm:min-h-9",
     VARIANT_CLASSES[variant],
@@ -58,7 +59,8 @@ export function IconButton({ label, tone = "default", className, children, ...pr
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-200",
+        "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full",
+        "[-webkit-tap-highlight-color:transparent] transition-[color,background-color,transform] duration-200 ease-settle active:scale-90",
         "disabled:cursor-not-allowed disabled:opacity-40",
         tone === "reader" ? "text-reader-ink hover:bg-white/10" : "text-ink hover:bg-surface-muted",
         className,

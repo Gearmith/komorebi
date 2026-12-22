@@ -1,14 +1,13 @@
 "use client";
 
 import { memo, useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { Check } from "lucide-react";
+import { Check, Smartphone } from "lucide-react";
+import { ReaderLink } from "@/components/manga/ReaderLink";
 import type { Chapter } from "@/core/engines/types";
 import { setChapterRead } from "@/core/library/library";
 import type { MangaRef } from "@/core/library/types";
 import { updateLibrary } from "@/features/library/store";
 import { cn } from "@/lib/cn";
-import { readerHref } from "@/lib/routes";
 
 /** Long series pass a thousand chapters; rows are added as the reader scrolls down. */
 const ROWS_PER_STEP = 60;
@@ -20,11 +19,13 @@ interface ChapterListProps {
   sourceKey: string;
   mangaId: string;
   readChapters: readonly string[];
+  /** Chapters kept on the device. */
+  savedChapters: readonly string[];
   /** Chapter in progress and the page reached. */
   resume: { chapterId: string; label: string } | null;
 }
 
-export function ChapterList({ chapters, sourceKey, mangaId, readChapters, resume }: ChapterListProps) {
+export function ChapterList({ chapters, sourceKey, mangaId, readChapters, savedChapters, resume }: ChapterListProps) {
   const [rows, setRows] = useState(ROWS_PER_STEP);
   const end = useRef<HTMLDivElement>(null);
   const read = new Set(readChapters);
@@ -53,6 +54,7 @@ export function ChapterList({ chapters, sourceKey, mangaId, readChapters, resume
             sourceKey={sourceKey}
             mangaId={mangaId}
             read={read.has(chapter.id)}
+            saved={savedChapters.includes(chapter.id)}
             resumeLabel={resume?.chapterId === chapter.id ? resume.label : null}
           />
         ))}
@@ -65,29 +67,37 @@ export function ChapterList({ chapters, sourceKey, mangaId, readChapters, resume
 interface ChapterRowProps extends MangaRef {
   chapter: Chapter;
   read: boolean;
+  saved: boolean;
   resumeLabel: string | null;
 }
 
-const ChapterRow = memo(function ChapterRow({ chapter, sourceKey, mangaId, read, resumeLabel }: ChapterRowProps) {
+const ChapterRow = memo(function ChapterRow({ chapter, sourceKey, mangaId, read, saved, resumeLabel }: ChapterRowProps) {
   const ref = { sourceKey, mangaId };
   const details = [chapter.date, chapter.scanlator].filter(Boolean).join(" · ");
   return (
     <li className="flex items-stretch">
-      <Link
-        href={readerHref(ref, chapter.id)}
+      <ReaderLink
+        manga={ref}
+        chapterId={chapter.id}
         className="flex min-h-14 min-w-0 flex-1 flex-col justify-center px-4 py-2 transition-colors duration-200 hover:bg-surface-muted"
       >
         <span className={cn("truncate font-medium", read && "text-ink-muted")}>{chapter.name}</span>
         <span className="flex flex-wrap gap-x-2 text-sm text-ink-muted">
           {resumeLabel && <span className="font-medium text-accent-strong">{resumeLabel}</span>}
+          {saved && (
+            <span className="inline-flex items-center gap-1 text-positive">
+              <Smartphone aria-hidden className="size-3.5" />
+              Guardado
+            </span>
+          )}
           {details && <span className="truncate">{details}</span>}
         </span>
-      </Link>
+      </ReaderLink>
       <button
         type="button"
         aria-pressed={read}
-        aria-label={`Mark ${chapter.name} as read`}
-        title={read ? "Mark as unread" : "Mark as read"}
+        aria-label={`Marcar ${chapter.name} como leído`}
+        title={read ? "Marcar como no leído" : "Marcar como leído"}
         onClick={() => updateLibrary((state) => setChapterRead(state, ref, chapter.id, !read))}
         className="flex w-14 shrink-0 cursor-pointer items-center justify-center transition-colors duration-200 hover:bg-surface-muted"
       >
@@ -97,7 +107,7 @@ const ChapterRow = memo(function ChapterRow({ chapter, sourceKey, mangaId, read,
             read ? "border-positive bg-positive-soft text-positive" : "border-control-line text-transparent",
           )}
         >
-          <Check aria-hidden className="size-3.5" />
+          <Check aria-hidden className={cn("size-3.5 transition-transform duration-300 ease-settle", !read && "scale-0")} />
         </span>
       </button>
     </li>

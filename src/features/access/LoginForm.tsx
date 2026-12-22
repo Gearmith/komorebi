@@ -15,7 +15,7 @@ export function LoginForm() {
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!password) return setError("Enter your password.");
+    if (!password) return setError("Escribe tu contraseña.");
     setSubmitting(true);
     setError("");
     try {
@@ -29,9 +29,9 @@ export function LoginForm() {
         router.refresh();
         return;
       }
-      setError(response.status === 401 ? "That password is not correct." : "Could not sign in. Try again.");
+      setError(response.status === 401 ? "La contraseña no es correcta." : "No se pudo entrar. Inténtalo de nuevo.");
     } catch {
-      setError("You seem to be offline. Check your connection and try again.");
+      setError("Parece que no hay conexión. Revísala e inténtalo de nuevo.");
     }
     setSubmitting(false);
   };
@@ -39,7 +39,7 @@ export function LoginForm() {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <TextField
-        label="Password"
+        label="Contraseña"
         type="password"
         autoComplete="current-password"
         autoFocus
@@ -48,7 +48,7 @@ export function LoginForm() {
         onChange={(event) => setPassword(event.target.value)}
       />
       <Button type="submit" variant="primary" loading={submitting}>
-        Open Komorebi
+        Abrir Komorebi
       </Button>
     </form>
   );

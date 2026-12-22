@@ -12,9 +12,9 @@ import { RepositoriesPanel } from "./RepositoriesPanel";
 type Tab = "installed" | "catalog" | "repositories";
 
 const TABS: { value: Tab; label: string }[] = [
-  { value: "installed", label: "Installed" },
-  { value: "catalog", label: "Catalog" },
-  { value: "repositories", label: "Repositories" },
+  { value: "installed", label: "Instaladas" },
+  { value: "catalog", label: "Catálogo" },
+  { value: "repositories", label: "Repositorios" },
 ];
 
 export function SourcesView() {
@@ -26,7 +26,7 @@ export function SourcesView() {
   if (!ready) {
     return (
       <>
-        <PageHeader title="Sources" />
+        <PageHeader title="Fuentes" />
         <Skeleton className="h-64 w-full" />
       </>
     );
@@ -39,9 +39,9 @@ export function SourcesView() {
 
   return (
     <>
-      <PageHeader title="Sources" description="Repositories list sources. Add the sources you want to read from." />
+      <PageHeader title="Fuentes" description="Los repositorios listan fuentes. Agrega las que quieras leer." />
       <div className="mb-6">
-        <Segmented label="Section" value={tab} options={TABS} onChange={showTab} />
+        <Segmented label="Sección" value={tab} options={TABS} onChange={showTab} />
       </div>
       {tab === "installed" && <InstalledPanel onBrowseCatalog={() => showTab("catalog")} />}
       {tab === "catalog" && <CatalogPanel onAddRepository={() => showTab("repositories")} />}

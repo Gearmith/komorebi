@@ -82,7 +82,7 @@ export function SelectField({ label, hideLabel = false, className, children, ...
   );
 }
 
-interface SegmentedProps<T extends string> {
+interface SegmentedProps<T extends string | number> {
   label: string;
   value: T;
   options: { value: T; label: string }[];
@@ -90,9 +90,17 @@ interface SegmentedProps<T extends string> {
 }
 
 /** Small set of mutually exclusive choices, shown as a pill group. */
-export function Segmented<T extends string>({ label, value, options, onChange }: SegmentedProps<T>) {
+export function Segmented<T extends string | number>({ label, value, options, onChange }: SegmentedProps<T>) {
+  const selected = options.findIndex((option) => option.value === value);
   return (
-    <div role="group" aria-label={label} className="inline-flex max-w-full gap-1 self-start overflow-x-auto rounded-full bg-surface-muted p-1">
+    <div role="group" aria-label={label} className="relative inline-grid max-w-full auto-cols-fr grid-flow-col self-start rounded-full bg-surface-muted p-1">
+      {selected >= 0 && (
+        <span
+          aria-hidden
+          className="absolute inset-y-1 left-1 rounded-full bg-surface-raised shadow-soft transition-transform duration-350 ease-settle"
+          style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${selected * 100}%)` }}
+        />
+      )}
       {options.map((option) => (
         <button
           key={option.value}
@@ -100,8 +108,8 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
           className={cn(
-            "min-h-11 cursor-pointer rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors duration-200 sm:min-h-9",
-            option.value === value ? "bg-surface-raised text-ink shadow-soft" : "text-ink-muted hover:text-ink",
+            "relative min-h-11 cursor-pointer rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-200 [-webkit-tap-highlight-color:transparent] sm:min-h-9",
+            option.value === value ? "text-ink" : "text-ink-muted hover:text-ink",
           )}
         >
           {option.label}

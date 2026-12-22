@@ -12,6 +12,7 @@ import { getLibrary, updateLibrary } from "@/features/library/store";
 import { imageProxyUrl } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { mangaHref, readerHref } from "@/lib/routes";
+import { leaveReader } from "@/lib/view-motion";
 
 /** How far the reader must scroll down before the controls get out of the way. */
 const HIDE_CONTROLS_AFTER_PX = 12;
@@ -125,8 +126,8 @@ export function ChapterReader({
     setCurrentPage(index);
   };
 
-  const pageLabel = `Page ${currentPage + 1} of ${pages.length}`;
-  const barClasses = "fixed inset-x-0 z-20 bg-reader-bg/95 backdrop-blur transition-transform duration-200";
+  const pageLabel = `Página ${currentPage + 1} de ${pages.length}`;
+  const barClasses = "fixed inset-x-0 z-20 bg-reader-bg/95 backdrop-blur transition-transform duration-350 ease-settle";
 
   return (
     <>
@@ -134,14 +135,15 @@ export function ChapterReader({
         <div className="mx-auto flex max-w-3xl items-center gap-1 px-2 py-1.5">
           <BackLink
             href={mangaHref(mangaRef)}
-            aria-label="Back to the manga"
-            title="Back to the manga"
+            leave={leaveReader}
+            aria-label="Volver al manga"
+            title="Volver al manga"
             className="inline-flex size-11 shrink-0 items-center justify-center rounded-full transition-colors duration-200 hover:bg-white/10"
           >
             <ArrowLeft aria-hidden className="size-5" />
           </BackLink>
           <div className="min-w-0">
-            <h1 className="truncate font-medium">{manga?.title ?? "Reading"}</h1>
+            <h1 className="truncate font-medium">{manga?.title ?? "Leyendo"}</h1>
             <p className="truncate text-sm text-reader-muted">{chapterName}</p>
           </div>
         </div>
@@ -162,28 +164,28 @@ export function ChapterReader({
         ))}
 
         <section
-          aria-label="End of chapter"
+          aria-label="Fin del capítulo"
           onClick={(event) => event.stopPropagation()}
           className="flex flex-col items-center gap-4 px-4 pt-12 pb-28 text-center"
         >
-          <p className="text-reader-muted">End of {chapterName}</p>
+          <p className="text-reader-muted">Fin de {chapterName}</p>
           {nextChapter ? (
             <Link href={readerHref(mangaRef, nextChapter.id)} replace className={buttonClasses("primary")}>
-              Next: {nextChapter.name}
+              Siguiente: {nextChapter.name}
               <ChevronRight aria-hidden className="size-4" />
             </Link>
           ) : (
-            <p className="font-display text-xl">You are up to date</p>
+            <p className="font-display text-xl">Estás al día</p>
           )}
-          <BackLink href={mangaHref(mangaRef)} className={buttonClasses("ghost")}>
-            Back to the manga
+          <BackLink href={mangaHref(mangaRef)} leave={leaveReader} className={buttonClasses("ghost")}>
+            Volver al manga
           </BackLink>
         </section>
       </main>
 
       <footer inert={!controlsVisible} className={cn(barClasses, "bottom-0 border-t border-white/10 pb-safe", !controlsVisible && "translate-y-full")}>
         <div className="mx-auto flex max-w-3xl items-center gap-2 px-2 py-1.5">
-          <ChapterLink chapter={previousChapter} mangaRef={mangaRef} label="Previous chapter">
+          <ChapterLink chapter={previousChapter} mangaRef={mangaRef} label="Capítulo anterior">
             <ChevronLeft aria-hidden className="size-5" />
           </ChapterLink>
           <input
@@ -191,7 +193,7 @@ export function ChapterReader({
             min={1}
             max={pages.length}
             value={currentPage + 1}
-            aria-label="Page"
+            aria-label="Página"
             aria-valuetext={pageLabel}
             onChange={(event) => goToPage(Number(event.target.value) - 1)}
             className="h-11 min-w-0 flex-1 cursor-pointer accent-(--accent)"
@@ -199,7 +201,7 @@ export function ChapterReader({
           <span aria-hidden className="w-16 shrink-0 text-center text-sm text-reader-muted tabular-nums">
             {currentPage + 1} / {pages.length}
           </span>
-          <ChapterLink chapter={nextChapter} mangaRef={mangaRef} label="Next chapter">
+          <ChapterLink chapter={nextChapter} mangaRef={mangaRef} label="Capítulo siguiente">
             <ChevronRight aria-hidden className="size-5" />
           </ChapterLink>
         </div>
@@ -208,7 +210,7 @@ export function ChapterReader({
       {/* Always-visible progress line, so position is clear with the controls hidden. */}
       <div
         role="progressbar"
-        aria-label="Chapter progress"
+        aria-label="Progreso del capítulo"
         aria-valuemin={1}
         aria-valuemax={pages.length}
         aria-valuenow={currentPage + 1}
@@ -272,16 +274,16 @@ const ReaderPage = memo(function ReaderPage({ index, total, url, referer, eager,
         <div className="flex aspect-[2/3] flex-col items-center justify-center gap-3 border-y border-white/10 text-reader-muted">
           <ImageOff aria-hidden className="size-8" />
           <p>
-            Page {index + 1} could not be loaded
+            No se pudo cargar la página {index + 1}
           </p>
-          <Button onClick={retry}>Try again</Button>
+          <Button onClick={retry}>Reintentar</Button>
         </div>
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- pages stream through our own proxy at full size; next/image would recompress them and spend Vercel's image quota
         <img
           key={attempt}
           src={`${imageProxyUrl(url, referer)}${attempt > 0 ? `&retry=${attempt}` : ""}`}
-          alt={`Page ${index + 1} of ${total}`}
+          alt={`Página ${index + 1} de ${total}`}
           loading={eager ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
           decoding="async"

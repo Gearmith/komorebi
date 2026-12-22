@@ -9,22 +9,24 @@ import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Feedback";
 import { Segmented, Switch } from "@/components/ui/Fields";
 import { emptyLibrary, parseLibraryState, updateSettings } from "@/core/library/library";
-import type { LibraryState, ThemePreference } from "@/core/library/types";
+import { SAVED_CHAPTERS_LIMIT_BYTES } from "@/core/chapters/policy";
+import { CHAPTERS_AHEAD_OPTIONS, type LibraryState, type ThemePreference } from "@/core/library/types";
 import { replaceLibrary, updateLibrary, useLibrary } from "@/features/library/store";
 import { apiGet } from "@/lib/api";
+import { deleteSavedChapters, useSavedChapters } from "@/lib/saved-chapters";
 import { clearDeviceCaches } from "@/lib/stored-responses";
 import { applyTheme } from "@/lib/theme";
 
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
+  { value: "system", label: "Sistema" },
+  { value: "light", label: "Claro" },
+  { value: "dark", label: "Oscuro" },
 ];
 
 type Feedback = { tone: "positive" | "danger"; message: string };
 
 function summarize(state: LibraryState): string {
-  return `${state.favorites.length} favorites, ${state.progress.length} manga in progress and ${state.sources.length} sources`;
+  return `${state.favorites.length} favoritos, ${state.progress.length} mangas en curso y ${state.sources.length} fuentes`;
 }
 
 export function SettingsView() {
@@ -62,7 +64,7 @@ export function SettingsView() {
       setPendingImport(parseLibraryState(JSON.parse(await file.text())));
     } catch {
       setPendingImport(null);
-      setFeedback({ tone: "danger", message: "That file is not a Komorebi library export. Choose a file exported from this page." });
+      setFeedback({ tone: "danger", message: "Ese archivo no es una biblioteca de Komorebi. Elige uno exportado desde esta página." });
     }
   };
 
@@ -73,19 +75,19 @@ export function SettingsView() {
     setFeedback(
       persisted
         ? { tone: "positive", message }
-        : { tone: "danger", message: "Your browser refused to store the library. Free some site storage and try again." },
+        : { tone: "danger", message: "El navegador no pudo guardar la biblioteca. Libera espacio e inténtalo de nuevo." },
     );
   };
 
   return (
     <>
-      <PageHeader title="Settings" />
+      <PageHeader title="Ajustes" />
       <div className="flex max-w-2xl flex-col gap-6">
-        <Section title="Appearance">
+        <Section title="Apariencia">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="font-medium">Theme</p>
+            <p className="font-medium">Tema</p>
             <Segmented
-              label="Theme"
+              label="Tema"
               value={theme}
               options={THEME_OPTIONS}
               onChange={(value) => updateLibrary((state) => updateSettings(state, { theme: value }))}
@@ -93,54 +95,56 @@ export function SettingsView() {
           </div>
         </Section>
 
-        <Section title="Catalog">
+        <SavedChaptersSection />
+
+        <Section title="Catálogo">
           <Switch
-            label="Show 18+ sources"
-            description="Lists adult-only sources in repository catalogs."
+            label="Mostrar fuentes +18"
+            description="Incluye en el catálogo las fuentes solo para adultos."
             checked={library.settings.showAdultSources}
             onChange={(checked) => updateLibrary((state) => updateSettings(state, { showAdultSources: checked }))}
           />
         </Section>
 
-        <Section title="Your library" description="Favorites, progress and sources are stored in this browser only. Export them to move to another device or to keep a backup.">
+        <Section title="Tu biblioteca" description="Los favoritos, el progreso y las fuentes se guardan solo en este dispositivo. Expórtalos para tener una copia o llevarlos a otro.">
           <div className="flex flex-wrap gap-2">
             <Button icon={<Download aria-hidden className="size-4" />} onClick={exportLibrary}>
-              Export library
+              Exportar biblioteca
             </Button>
             <Button icon={<Upload aria-hidden className="size-4" />} onClick={() => fileInput.current?.click()}>
-              Import library
+              Importar biblioteca
             </Button>
             <input ref={fileInput} type="file" accept="application/json,.json" onChange={onFileChosen} className="sr-only" tabIndex={-1} aria-hidden />
             <Button variant="danger" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => setConfirmingClear(true)}>
-              Clear library
+              Borrar biblioteca
             </Button>
           </div>
 
           {pendingImport && (
-            <Notice title="Replace your current library?">
+            <Notice title="¿Reemplazar tu biblioteca actual?">
               <p>
-                The file holds {summarize(pendingImport)}. It replaces what this browser has now: {summarize(library)}.
+                El archivo tiene {summarize(pendingImport)}. Reemplaza lo que hay ahora: {summarize(library)}.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="sm" variant="primary" onClick={() => finish(pendingImport, "Library imported.")}>
-                  Replace library
+                <Button size="sm" variant="primary" onClick={() => finish(pendingImport, "Biblioteca importada.")}>
+                  Reemplazar biblioteca
                 </Button>
                 <Button size="sm" onClick={() => setPendingImport(null)}>
-                  Cancel
+                  Cancelar
                 </Button>
               </div>
             </Notice>
           )}
 
           {confirmingClear && (
-            <Notice tone="danger" title="Clear everything?">
-              <p>This removes {summarize(library)} from this browser. It cannot be undone; export first if you want a backup.</p>
+            <Notice tone="danger" title="¿Borrar todo?">
+              <p>Se borran {summarize(library)} de este dispositivo. No se puede deshacer; exporta antes si quieres una copia.</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="sm" variant="danger" onClick={() => finish(emptyLibrary(), "Library cleared.")}>
-                  Clear library
+                <Button size="sm" variant="danger" onClick={() => finish(emptyLibrary(), "Biblioteca borrada.")}>
+                  Borrar biblioteca
                 </Button>
                 <Button size="sm" onClick={() => setConfirmingClear(false)}>
-                  Cancel
+                  Cancelar
                 </Button>
               </div>
             </Notice>
@@ -151,15 +155,54 @@ export function SettingsView() {
 
         <AccessSection />
 
-        <Section title="About sources">
+        <Section title="Sobre las fuentes">
           <p className="text-ink-muted">
-            Repository sources are Android extensions, which a website cannot run. Komorebi reads sites with its own engines: MangaDex,
-            InManga, MangaOni, and sites built on the Madara and MangaThemesia themes. Other sources appear in the catalog but cannot be read yet,
-            and some sites block automated readers.
+            Las fuentes de los repositorios son extensiones de Android, que un sitio web no puede ejecutar. Komorebi lee los sitios con sus
+            propios motores: MangaDex, InManga, MangaOni y los sitios hechos con los temas Madara y MangaThemesia. Las demás fuentes aparecen en
+            el catálogo, pero aún no se pueden leer, y algunos sitios bloquean los lectores automáticos.
           </p>
         </Section>
       </div>
     </>
+  );
+}
+
+const AHEAD_OPTIONS = CHAPTERS_AHEAD_OPTIONS.map((value) => ({ value, label: value === 0 ? "No" : String(value) }));
+
+function megabytes(bytes: number): string {
+  return `${Math.round(bytes / (1024 * 1024))} MB`;
+}
+
+/** Chapters kept on the device: how many, how much they take and how to remove them. */
+function SavedChaptersSection() {
+  const { chaptersAhead } = useLibrary().settings;
+  const saved = useSavedChapters();
+  const bytes = saved.reduce((sum, chapter) => sum + chapter.bytes, 0);
+  return (
+    <Section
+      title="Capítulos guardados"
+      description={`Mientras lees, los capítulos siguientes se guardan para abrir sin conexión. Los anteriores se borran solos y nunca ocupan más de ${megabytes(SAVED_CHAPTERS_LIMIT_BYTES)}.`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="font-medium">Guardar por adelantado</p>
+        <Segmented
+          label="Capítulos por adelantado"
+          value={chaptersAhead}
+          options={AHEAD_OPTIONS}
+          onChange={(value) => updateLibrary((state) => updateSettings(state, { chaptersAhead: value }))}
+        />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-ink-muted tabular-nums">
+          {saved.length === 0 ? "No hay capítulos guardados." : `${saved.length} ${saved.length === 1 ? "capítulo" : "capítulos"}, ${megabytes(bytes)}`}
+        </p>
+        {saved.length > 0 && (
+          <Button size="sm" variant="danger" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => void deleteSavedChapters()}>
+            Borrar capítulos
+          </Button>
+        )}
+      </div>
+    </Section>
   );
 }
 
@@ -179,10 +222,10 @@ function AccessSection() {
   };
 
   return (
-    <Section title="Access" description="This deployment is protected by a password. Your library stays in this browser after you sign out.">
+    <Section title="Acceso" description="Esta app está protegida con contraseña. Tu biblioteca se queda en este dispositivo al cerrar sesión.">
       <div>
         <Button icon={<LogOut aria-hidden className="size-4" />} loading={signingOut} onClick={signOut}>
-          Sign out
+          Cerrar sesión
         </Button>
       </div>
     </Section>

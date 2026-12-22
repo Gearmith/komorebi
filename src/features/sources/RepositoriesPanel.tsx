@@ -20,8 +20,8 @@ export function RepositoriesPanel({ onAdded }: { onAdded: () => void }) {
 
   const add = async (address: string) => {
     const trimmed = address.trim();
-    if (!trimmed) return setError("Enter the address of a repository index.");
-    if (repositories.some((repository) => repository.url === trimmed)) return setError("This repository is already added.");
+    if (!trimmed) return setError("Escribe la dirección del índice de un repositorio.");
+    if (repositories.some((repository) => repository.url === trimmed)) return setError("Este repositorio ya está agregado.");
 
     setAdding(true);
     setError("");
@@ -49,34 +49,34 @@ export function RepositoriesPanel({ onAdded }: { onAdded: () => void }) {
     <div className="flex max-w-2xl flex-col gap-6">
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 sm:p-5">
         <TextField
-          label="Repository address"
+          label="Dirección del repositorio"
           type="url"
           inputMode="url"
           autoComplete="off"
           placeholder="https://…/index.pb"
-          hint="The address of a Keiyoushi-format index.pb file."
+          hint="La dirección de un archivo index.pb con formato de Keiyoushi."
           value={url}
           error={error}
           onChange={(event) => setUrl(event.target.value)}
         />
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="primary" loading={adding}>
-            Add repository
+            Agregar repositorio
           </Button>
           {!hasKeiyoushi && (
             <Button disabled={adding} onClick={() => void add(KEIYOUSHI_INDEX)}>
-              Use the Keiyoushi repository
+              Usar el repositorio de Keiyoushi
             </Button>
           )}
         </div>
       </form>
 
       {repositories.length === 0 ? (
-        <EmptyState icon={<Globe className="size-6" />} title="No repositories yet">
-          A repository is a list of sources. Add one to see its catalog.
+        <EmptyState icon={<Globe className="size-6" />} title="Aún no hay repositorios">
+          Un repositorio es una lista de fuentes. Agrega uno para ver su catálogo.
         </EmptyState>
       ) : (
-        <ul aria-label="Repositories" className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+        <ul aria-label="Repositorios" className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
           {repositories.map((repository) => (
             <li key={repository.url} className="flex items-center gap-3 px-4 py-2">
               <div className="min-w-0 flex-1">
@@ -84,7 +84,7 @@ export function RepositoriesPanel({ onAdded }: { onAdded: () => void }) {
                 <p className="truncate text-sm text-ink-muted">{repository.url}</p>
               </div>
               <IconButton
-                label={`Remove ${repository.name}`}
+                label={`Quitar ${repository.name}`}
                 onClick={() => updateLibrary((state) => removeRepository(state, repository.url))}
               >
                 <Trash2 aria-hidden className="size-4" />
@@ -94,7 +94,7 @@ export function RepositoriesPanel({ onAdded }: { onAdded: () => void }) {
         </ul>
       )}
 
-      {repositories.length > 0 && <Notice>Removing a repository keeps the sources you already installed from it.</Notice>}
+      {repositories.length > 0 && <Notice>Al quitar un repositorio se conservan las fuentes que ya instalaste.</Notice>}
     </div>
   );
 }
