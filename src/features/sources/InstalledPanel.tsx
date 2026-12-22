@@ -29,17 +29,17 @@ export function InstalledPanel({ onBrowseCatalog }: { onBrowseCatalog: () => voi
       {sources.length === 0 ? (
         <EmptyState
           icon={<Puzzle className="size-6" />}
-          title="No sources installed"
+          title="No hay fuentes instaladas"
           action={
             <Button variant="primary" onClick={onBrowseCatalog}>
-              Browse the catalog
+              Ver el catálogo
             </Button>
           }
         >
-          Add sources from a repository catalog, or add one by its address below.
+          Agrega fuentes desde un catálogo, o una por su dirección aquí abajo.
         </EmptyState>
       ) : (
-        <ul aria-label="Installed sources" className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+        <ul aria-label="Fuentes instaladas" className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
           {sources.map((source) => (
             <SourceRow
               key={source.key}
@@ -51,13 +51,13 @@ export function InstalledPanel({ onBrowseCatalog }: { onBrowseCatalog: () => voi
             >
               <Link
                 href={`/discover?s=${encodeURIComponent(source.key)}`}
-                aria-label={`Browse ${source.name}`}
-                title={`Browse ${source.name}`}
+                aria-label={`Explorar ${source.name}`}
+                title={`Explorar ${source.name}`}
                 className={cn("inline-flex size-11 items-center justify-center rounded-full transition-colors duration-200 hover:bg-surface-muted")}
               >
                 <Compass aria-hidden className="size-4" />
               </Link>
-              <IconButton label={`Remove ${source.name}`} onClick={() => updateLibrary((state) => uninstallSource(state, source.key))}>
+              <IconButton label={`Quitar ${source.name}`} onClick={() => updateLibrary((state) => uninstallSource(state, source.key))}>
                 <Trash2 aria-hidden className="size-4" />
               </IconButton>
             </SourceRow>
@@ -87,9 +87,9 @@ function ManualSourceForm() {
     event.preventDefault();
     setResult(null);
     const nextErrors: typeof errors = {};
-    if (!name.trim()) nextErrors.name = "Enter a name for the source.";
-    if (!/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(normalizedUrl)) nextErrors.baseUrl = "Enter a website address that starts with https://";
-    else if (sources.some((source) => source.key === key)) nextErrors.baseUrl = "This source is already installed.";
+    if (!name.trim()) nextErrors.name = "Escribe un nombre para la fuente.";
+    if (!/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(normalizedUrl)) nextErrors.baseUrl = "Escribe una dirección que empiece con https://";
+    else if (sources.some((source) => source.key === key)) nextErrors.baseUrl = "Esta fuente ya está instalada.";
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
@@ -102,7 +102,7 @@ function ManualSourceForm() {
       repositoryUrl: null,
     });
     if (outcome.installed) {
-      setResult({ tone: "positive", message: `${name.trim()} was added.` });
+      setResult({ tone: "positive", message: `Se agregó ${name.trim()}.` });
       setName("");
       setBaseUrl("");
     } else {
@@ -113,23 +113,23 @@ function ManualSourceForm() {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 sm:p-5">
       <div>
-        <h2 className="font-display text-xl font-medium">Add a source manually</h2>
-        <p className="text-sm text-ink-muted">For a site that is not in your repositories. It is tested before it is added.</p>
+        <h2 className="font-display text-xl font-medium">Agregar una fuente a mano</h2>
+        <p className="text-sm text-ink-muted">Para un sitio que no está en tus repositorios. Se prueba antes de agregarla.</p>
       </div>
-      <TextField label="Name" value={name} error={errors.name} autoComplete="off" onChange={(event) => setName(event.target.value)} />
+      <TextField label="Nombre" value={name} error={errors.name} autoComplete="off" onChange={(event) => setName(event.target.value)} />
       <TextField
-        label="Website address"
+        label="Dirección del sitio"
         type="url"
         inputMode="url"
         autoComplete="off"
-        placeholder="https://example.com"
+        placeholder="https://ejemplo.com"
         value={baseUrl}
         error={errors.baseUrl}
         onChange={(event) => setBaseUrl(event.target.value)}
       />
       <TextField
-        label="Language code"
-        hint="Two letters, such as es or en."
+        label="Código de idioma"
+        hint="Dos letras, como es o en."
         value={lang}
         maxLength={8}
         autoComplete="off"
@@ -139,7 +139,7 @@ function ManualSourceForm() {
       {result && <Notice tone={result.tone}>{result.message}</Notice>}
       <div>
         <Button type="submit" variant="primary" loading={isChecking(key)}>
-          {isChecking(key) ? "Testing source" : "Add source"}
+          {isChecking(key) ? "Probando fuente" : "Agregar fuente"}
         </Button>
       </div>
     </form>

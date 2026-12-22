@@ -7,14 +7,19 @@ import { ArrowLeft, LoaderCircle } from "lucide-react";
 import { BackLink } from "@/components/shell/BackLink";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Feedback";
-import { findProgress } from "@/core/library/library";
+import { chaptersToKeep } from "@/core/chapters/policy";
+import { findProgress, mangaKey } from "@/core/library/library";
 import type { LibraryManga, MangaRef } from "@/core/library/types";
 import { useLibrary, useLibraryReady } from "@/features/library/store";
-import { apiGet, describeError, sourceUrl, type MangaResponse, type PagesResponse } from "@/lib/api";
+import { describeError, sourceUrl, type MangaResponse, type PagesResponse } from "@/lib/api";
 import { mangaHref } from "@/lib/routes";
+import { loadPages, saveChapters } from "@/lib/saved-chapters";
 import { preloadApi, useStoredApi } from "@/lib/stored-responses";
+import { leaveReader } from "@/lib/view-motion";
 import { ChapterReader } from "./ChapterReader";
 
+/** The pages in view come first, and a chapter opened by mistake is not saved. */
+const SAVE_AFTER_MS = 4000;
 const SWR_OPTIONS = { revalidateOnFocus: false, shouldRetryOnError: false };
 
 /** Loads a chapter and hands it to the reader. Always dark, whatever the app theme. */
@@ -28,7 +33,7 @@ export function ReaderView() {
   const canLoad = Boolean(source && mangaRef.mangaId && chapterId);
 
   const manga = useStoredApi<MangaResponse>(canLoad && source ? sourceUrl("manga", source, { id: mangaRef.mangaId }) : null);
-  const pages = useSWR<PagesResponse>(canLoad && source ? sourceUrl("pages", source, { chapter: chapterId }) : null, apiGet, SWR_OPTIONS);
+  const pages = useSWR<PagesResponse>(canLoad && source ? sourceUrl("pages", source, { chapter: chapterId }) : null, loadPages, SWR_OPTIONS);
 
   const chapters = manga.data?.chapters ?? [];
   const chapterIndex = chapters.findIndex((chapter) => chapter.id === chapterId);
@@ -38,15 +43,34 @@ export function ReaderView() {
   const pagesLoaded = Boolean(pages.data);
   useEffect(() => {
     // After this chapter, not along with it: its own pages come first.
-    if (pagesLoaded && nextPagesUrl) preloadApi(nextPagesUrl, { store: false });
+    if (pagesLoaded && nextPagesUrl) preloadApi(nextPagesUrl, loadPages);
   }, [pagesLoaded, nextPagesUrl]);
+
+  // Keep this chapter and the next ones on the device, in reading order.
+  const toSave = source
+    ? chaptersToKeep(chapters, chapterId, library.settings.chaptersAhead).map((id) => ({
+        mangaKey: mangaKey(mangaRef),
+        chapterId: id,
+        pagesUrl: sourceUrl("pages", source, { chapter: id }),
+      }))
+    : [];
+  const saveRequest = pagesLoaded && toSave.length > 0 ? JSON.stringify(toSave) : null;
+  useEffect(() => {
+    if (!saveRequest) return;
+    const leaving = new AbortController();
+    const timer = setTimeout(() => void saveChapters(JSON.parse(saveRequest), leaving.signal), SAVE_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+      leaving.abort();
+    };
+  }, [saveRequest]);
 
   if (!ready || (canLoad && pages.isLoading)) {
     return (
       <ReaderFrame>
         <div role="status" className="flex min-h-dvh flex-col items-center justify-center gap-3 text-reader-muted">
           <LoaderCircle aria-hidden className="size-7 animate-spin" />
-          Loading chapter
+          Cargando capítulo
         </div>
       </ReaderFrame>
     );
@@ -55,8 +79,8 @@ export function ReaderView() {
   if (!canLoad) {
     return (
       <ReaderMessage backHref="/">
-        <Notice tone="danger" title="This chapter cannot be opened">
-          Its source is not installed anymore. Add the source again from Sources.
+        <Notice tone="danger" title="No se puede abrir este capítulo">
+          Su fuente ya no está instalada. Agrégala de nuevo desde Fuentes.
         </Notice>
       </ReaderMessage>
     );
@@ -65,7 +89,7 @@ export function ReaderView() {
   if (pages.error || !pages.data) {
     return (
       <ReaderMessage backHref={mangaHref(mangaRef)}>
-        <Notice tone="danger" title="Could not load this chapter" action={<Button size="sm" onClick={() => pages.mutate()}>Try again</Button>}>
+        <Notice tone="danger" title="No se pudo cargar este capítulo" action={<Button size="sm" onClick={() => pages.mutate()}>Reintentar</Button>}>
           {describeError(pages.error)}
         </Notice>
       </ReaderMessage>
@@ -82,7 +106,7 @@ export function ReaderView() {
       ? { ...mangaRef, title: known.title, coverUrl: known.coverUrl, imageReferer: known.imageReferer }
       : null;
 
-  const chapterName = chapters[chapterIndex]?.name ?? (saved?.chapterId === chapterId ? saved.chapterName : "Chapter");
+  const chapterName = chapters[chapterIndex]?.name ?? (saved?.chapterId === chapterId ? saved.chapterName : "Capítulo");
 
   return (
     <ReaderFrame>
@@ -103,7 +127,7 @@ export function ReaderView() {
 
 function ReaderFrame({ children }: { children: ReactNode }) {
   return (
-    <div data-theme="dark" className="min-h-dvh bg-reader-bg text-reader-ink">
+    <div data-reader="" data-theme="dark" className="min-h-dvh bg-reader-bg text-reader-ink">
       {children}
     </div>
   );
@@ -115,9 +139,9 @@ function ReaderMessage({ backHref, children }: { backHref: string; children: Rea
       <main className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-4 px-4">
         {children}
         <div>
-          <BackLink href={backHref} className={buttonClasses("secondary")}>
+          <BackLink href={backHref} leave={leaveReader} className={buttonClasses("secondary")}>
             <ArrowLeft aria-hidden className="size-4" />
-            Go back
+            Volver
           </BackLink>
         </div>
       </main>

@@ -10,7 +10,7 @@ const bodyFont = DM_Sans({ variable: "--font-body", subsets: ["latin"], display:
 
 export const metadata: Metadata = {
   title: { default: "Komorebi", template: "%s · Komorebi" },
-  description: "A calm, personal manga reader.",
+  description: "Un lector de manga personal y tranquilo.",
   appleWebApp: {
     capable: true,
     title: "Komorebi",
@@ -35,7 +35,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${displayFont.variable} ${bodyFont.variable} h-full`} suppressHydrationWarning>
+    <html lang="es" className={`${displayFont.variable} ${bodyFont.variable} h-full`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>

@@ -12,9 +12,9 @@ A calm, personal manga reader that runs on Vercel alone. It lists the sources of
    ```
 
 2. Open <http://localhost:3000>.
-3. Go to **Sources → Repositories** and choose **Use the Keiyoushi repository**.
-4. In **Catalog**, add a source (for example InManga or MangaDex). It is tested before it is added.
-5. Go to **Discover**, open a manga and start reading.
+3. Go to **Fuentes → Repositorios** and choose **Usar el repositorio de Keiyoushi**.
+4. In **Catálogo**, add a source (for example InManga or MangaDex). It is tested before it is added.
+5. Go to **Descubrir**, open a manga and start reading.
 
 Requires Node.js 20.9 or newer.
 
@@ -28,7 +28,7 @@ The password is required on Vercel: without it the app answers `503` and explain
 
 The functions run in the `gru1` region (São Paulo), set in `vercel.json`. Some sites answer servers differently depending on where the request comes from; change the region there to try another one. The Hobby plan allows one region.
 
-To use it on an iPhone, open the deployed site in Safari and choose **Share → Add to Home Screen**. iOS picks up the launch image and the icon only when the app is added: remove it and add it again after a change to them. Export your library first (**Settings → Export library**), because iOS can delete the app's data with it.
+To use it on an iPhone, open the deployed site in Safari and choose **Share → Add to Home Screen**. iOS picks up the launch image and the icon only when the app is added: remove it and add it again after a change to them. Export your library first (**Ajustes → Exportar biblioteca**), because iOS can delete the app's data with it.
 
 ## What it can and cannot read
 
@@ -47,7 +47,7 @@ When you add a source, Komorebi lists its manga, lists a manga's chapters and re
 Limits you should expect:
 
 - **Most catalog sources are not readable yet.** A probe of the 215 Spanish sites in the Keiyoushi index (2026-12-16) found 20 Madara-like sites, 12 MangaThemesia-like sites and 26 sites behind a bot challenge. The rest need an engine of their own.
-- **Some sites block servers.** Sites behind Cloudflare challenges reject requests from Vercel. They are marked "Blocked by the site". InManga is one of them (checked 2026-12-17 from the default region and from `gru1`): it reads from a home connection and not from Vercel. MangaOni, NovelCool and LeerCapitulo answered Vercel on the same day.
+- **Some sites block servers.** Sites behind Cloudflare challenges reject requests from Vercel. They are marked "Bloqueada por el sitio". InManga is one of them (checked 2026-12-17 from the default region and from `gru1`): it reads from a home connection and not from Vercel. MangaOni, NovelCool and LeerCapitulo answered Vercel on the same day.
 - **Theme sites vary.** A site can customize its theme enough that some manga or chapters fail while others work.
 - **Vercel Hobby quota.** Every cover and page goes through the image proxy and counts toward your data transfer.
 
@@ -56,8 +56,9 @@ Limits you should expect:
 Favorites, reading progress and installed sources are stored in the browser (`localStorage`). Nothing is stored on the server.
 
 - Each browser and device has its own library.
-- **Settings → Export library** saves a JSON file; **Import library** loads it on another device.
+- **Ajustes → Exportar biblioteca** saves a JSON file; **Importar biblioteca** loads it on another device.
 - Page shells, covers and the last answers of your sources are also kept on the device, so the app opens at once and shows manga you already opened without a connection. Signing out removes the shells and the answers.
+- While you read, the current chapter and the next three are saved for reading without a connection. Chapters left behind are removed, and all of them together never pass 300 MB. Change how many, or delete them, in **Ajustes → Capítulos guardados**.
 - Clearing the browser's site data removes the library. Export first.
 
 ## How it is built
@@ -67,12 +68,14 @@ Favorites, reading progress and installed sources are stored in the browser (`lo
 | `src/core/catalog` | Decodes the repository `index.pb` (gzip protobuf) |
 | `src/core/engines` | The `SourceEngine` port, one file per engine, engine detection, the safe HTTP client |
 | `src/core/library` | Favorites, progress and sources as pure functions over an immutable state |
+| `src/core/chapters` | Which chapters stay saved on the device, and which go when space runs out |
 | `src/core/security` | URL safety checks (no private network addresses) and the access gate |
 | `src/app/api` | Route handlers: repository, source (browse, search, manga, pages, detect), image proxy, access |
 | `src/features` | One folder per screen: library, discover, sources, manga, reader, settings, access |
 | `src/components` | Shared UI: shell, buttons, fields, feedback, manga cards |
 | `src/proxy.ts` | Runs the access gate before every page and API route |
 | `public/sw.js` | Service worker: opens the app from the device and refreshes it in the background |
+| `src/lib/view-motion.ts` | Motion between screens: covers that grow into their page, the reader opening and closing |
 | `src/core/navigation` | Pages visited in the tab, so Back goes to the parent page and never into the reader |
 | `src/core/brand` | Launch images and icons, drawn at build time |
 
@@ -96,4 +99,4 @@ npm run build     # production build
 
 ## Design
 
-Warm minimalism: paper-toned neutrals, one terracotta accent, a serif display face (Fraunces) with a sans body (DM Sans), soft radii and almost no shadow. Tokens live in `src/app/globals.css`, for light and dark themes. The reader is always dark.
+Warm minimalism: paper-toned neutrals, one terracotta accent, a serif display face (Fraunces) with a sans body (DM Sans), soft radii and almost no shadow. Tokens live in `src/app/globals.css`, for light and dark themes. The reader is always dark. The interface is in Spanish.

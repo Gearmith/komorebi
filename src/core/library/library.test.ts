@@ -180,7 +180,7 @@ describe("settings", () => {
   it("updates only the given settings", () => {
     const state = updateSettings(emptyLibrary(), { theme: "dark" });
 
-    expect(state.settings).toEqual({ theme: "dark", showAdultSources: false });
+    expect(state.settings).toEqual({ theme: "dark", showAdultSources: false, chaptersAhead: 3 });
   });
 });
 
@@ -206,12 +206,12 @@ describe("parseLibraryState", () => {
       version: 1,
       favorites: [{ ...onePiece, addedAt: 5 }, { title: "no ids" }, null, "text"],
       sources: [source, { ...source, key: "bad", engine: "not-an-engine" }, { ...source, key: "evil", baseUrl: "javascript:alert(1)" }],
-      settings: { theme: "neon", showAdultSources: "yes" },
+      settings: { theme: "neon", showAdultSources: "yes", chaptersAhead: 1000 },
     });
 
     expect(state.favorites).toHaveLength(1);
     expect(state.sources).toEqual([source]);
-    expect(state.settings).toEqual({ theme: "system", showAdultSources: false });
+    expect(state.settings).toEqual({ theme: "system", showAdultSources: false, chaptersAhead: 3 });
   });
 
   it.each([null, "text", 42, [], { version: 2 }, {}])("rejects %j as not a Komorebi library", (input) => {

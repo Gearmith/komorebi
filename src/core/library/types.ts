@@ -46,8 +46,13 @@ export interface Progress extends LibraryManga {
 
 export type ThemePreference = "system" | "light" | "dark";
 
+/** How many chapters after the current one are saved on the device. 0 turns saving off. */
+export const CHAPTERS_AHEAD_OPTIONS = [0, 1, 3, 5] as const;
+export type ChaptersAhead = (typeof CHAPTERS_AHEAD_OPTIONS)[number];
+
 export interface Settings {
   theme: ThemePreference;
+  chaptersAhead: ChaptersAhead;
   showAdultSources: boolean;
 }
 

@@ -2,6 +2,7 @@
 
 import useSWR, { preload } from "swr";
 import { apiGet } from "./api";
+import { forgetSavedChapters } from "./saved-chapters";
 
 /*
  * Last answer of each source request, kept on the device. Sources take
@@ -73,13 +74,14 @@ export function useStoredAnswer<T>(url: string): T | null {
 }
 
 /** Requests ahead of time what the reader will most likely open next. */
-export function preloadApi(url: string, options: { store: boolean }): void {
+export function preloadApi<T>(url: string, load: (url: string) => Promise<T>): void {
   // The screen that needs the data makes the request again and reports the failure.
-  Promise.resolve(preload(url, options.store ? apiGetAndStore : apiGet)).catch(() => undefined);
+  Promise.resolve(preload(url, load)).catch(() => undefined);
 }
 
 /** Forgets everything kept on the device except the library. For signing out. */
 export async function clearDeviceCaches(): Promise<void> {
+  forgetSavedChapters();
   try {
     await Promise.all((await window.caches.keys()).map((name) => window.caches.delete(name)));
   } catch {
