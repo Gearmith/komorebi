@@ -1,7 +1,7 @@
 import { parseChapterDate } from "../chapters/name";
 import type { Chapter } from "../engines/types";
-import { findProgress, isChapterRead, mangaKey } from "./library";
-import type { LibraryManga, LibraryState } from "./types";
+import { countRead, findProgress, isChapterRead, mangaKey } from "./library";
+import type { Favorite, LibraryManga, LibraryState, Progress } from "./types";
 
 /** What the app remembers about the chapters of a manga between visits. */
 export interface SeriesDigest {
@@ -59,6 +59,19 @@ export function newChapters(state: LibraryState, series: SeriesDigests, now: num
     })
     .sort((a, b) => b.seenAt - a.seenAt)
     .map(({ manga, chapter }) => ({ manga, chapter }));
+}
+
+/** What is being read besides the last manga, leaving out those with nothing left to read. */
+export function alsoReading(state: LibraryState, series: SeriesDigests): Progress[] {
+  return state.progress.slice(1).filter((entry) => {
+    const finished = entry.page >= entry.pageCount - 1;
+    return !finished || series[mangaKey(entry)]?.latest.id !== entry.chapterId;
+  });
+}
+
+/** Favorites with nothing read yet, the last added first. */
+export function notStarted(state: LibraryState): Favorite[] {
+  return state.favorites.filter((manga) => !findProgress(state, manga) && countRead(state, manga) === 0);
 }
 
 function isDigest(value: unknown): value is SeriesDigest {
