@@ -28,7 +28,7 @@ export function InstalledPanel({ onBrowseCatalog }: { onBrowseCatalog: () => voi
     <div className="flex max-w-2xl flex-col gap-6">
       {sources.length === 0 ? (
         <EmptyState
-          icon={<Puzzle className="size-6" />}
+          icon={<Puzzle className="size-10" strokeWidth={1.6} />}
           title="No hay fuentes instaladas"
           action={
             <Button variant="primary" onClick={onBrowseCatalog}>
@@ -39,7 +39,7 @@ export function InstalledPanel({ onBrowseCatalog }: { onBrowseCatalog: () => voi
           Agrega fuentes desde un catálogo, o una por su dirección aquí abajo.
         </EmptyState>
       ) : (
-        <ul aria-label="Fuentes instaladas" className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+        <ul aria-label="Fuentes instaladas" className="divide-y divide-line overflow-hidden rounded-card bg-surface">
           {sources.map((source) => (
             <SourceRow
               key={source.key}
@@ -53,7 +53,7 @@ export function InstalledPanel({ onBrowseCatalog }: { onBrowseCatalog: () => voi
                 href={`/discover?s=${encodeURIComponent(source.key)}`}
                 aria-label={`Explorar ${source.name}`}
                 title={`Explorar ${source.name}`}
-                className={cn("inline-flex size-11 items-center justify-center rounded-full transition-colors duration-200 hover:bg-surface-muted")}
+                className={cn("inline-flex size-11 items-center justify-center rounded-full")}
               >
                 <Compass aria-hidden className="size-4" />
               </Link>
@@ -111,9 +111,9 @@ function ManualSourceForm() {
   };
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 sm:p-5">
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4 rounded-card bg-surface p-4 sm:p-5">
       <div>
-        <h2 className="font-display text-xl font-medium">Agregar una fuente a mano</h2>
+        <h2 className="text-lg font-semibold">Agregar una fuente a mano</h2>
         <p className="text-sm text-ink-muted">Para un sitio que no está en tus repositorios. Se prueba antes de agregarla.</p>
       </div>
       <TextField label="Nombre" value={name} error={errors.name} autoComplete="off" onChange={(event) => setName(event.target.value)} />

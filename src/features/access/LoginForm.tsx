@@ -47,7 +47,7 @@ export function LoginForm() {
         error={error}
         onChange={(event) => setPassword(event.target.value)}
       />
-      <Button type="submit" variant="primary" loading={submitting}>
+      <Button type="submit" variant="primary" size="lg" loading={submitting}>
         Abrir Komorebi
       </Button>
     </form>

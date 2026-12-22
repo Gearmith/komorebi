@@ -5,10 +5,10 @@ import { coverCrop } from "@/core/glass/crop";
 import { cn } from "@/lib/cn";
 import { createGlassPane } from "@/lib/liquid-glass";
 
-/** Part of the image kept in view: a little above the middle, where faces are. */
-const FOCUS = { x: 0.5, y: 0.22 };
-/** The image is taller than its frame by this much on each side, to slide behind the glass. */
-const SLACK = 0.06;
+/** The image shows from its top: the title of a cover and its faces are there. */
+const FOCUS = { x: 0.5, y: 0 };
+/** How much slower than the page the image moves, so it slides behind the glass. */
+const SLIDE = 0.12;
 const RESTING_LIGHT = -Math.PI * 0.7;
 /** Share of the way to the target covered per frame. */
 const PRESS_SPEED = 0.18;
@@ -16,6 +16,8 @@ const PRESS_SPEED = 0.18;
 interface GlassOverImageProps {
   src: string;
   className?: string;
+  /** Size of the image. It starts at the top of the frame, which hides what is left over. */
+  imageClassName?: string;
   /** Placement and padding of the pane. */
   paneClassName?: string;
   children: ReactNode;
@@ -26,7 +28,7 @@ interface GlassOverImageProps {
  * page scrolls and the glass bends it as it passes. It draws only when
  * something changes. Without WebGL the pane is a dark blur.
  */
-export function GlassOverImage({ src, className, paneClassName, children }: GlassOverImageProps) {
+export function GlassOverImage({ src, className, imageClassName, paneClassName, children }: GlassOverImageProps) {
   const frame = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLImageElement>(null);
   const pane = useRef<HTMLDivElement>(null);
@@ -57,12 +59,10 @@ export function GlassOverImage({ src, className, paneClassName, children }: Glas
 
       // -1 with the frame at the top of the screen, 1 at the bottom.
       const place = still ? 0 : Math.max(-1, Math.min(1, (box.top + box.height / 2) / (window.innerHeight / 2) - 1));
-      const width = frameElement.clientWidth;
-      const height = frameElement.clientHeight;
-      const slide = -place * SLACK * height;
+      const slide = still ? 0 : Math.max(0, window.scrollY) * SLIDE;
       image.style.transform = `translateY(${slide}px)`;
       const crop = coverCrop(
-        { x: 0, y: -SLACK * height + slide, width, height: height * (1 + 2 * SLACK) },
+        { x: 0, y: slide, width: image.offsetWidth, height: image.offsetHeight },
         { width: image.naturalWidth, height: image.naturalHeight },
         FOCUS,
       );
@@ -135,17 +135,16 @@ export function GlassOverImage({ src, className, paneClassName, children }: Glas
         src={src}
         alt=""
         fetchPriority="high"
-        className="absolute inset-x-0 max-w-none object-cover"
-        style={{ top: `${-SLACK * 100}%`, width: "100%", height: `${(1 + 2 * SLACK) * 100}%`, objectPosition: `${FOCUS.x * 100}% ${FOCUS.y * 100}%` }}
+        className={cn("absolute inset-x-0 top-0 w-full max-w-none object-cover object-top", imageClassName)}
       />
-      <div ref={pane} className={cn("absolute", !covered && "bg-reader-bg/70 backdrop-blur-xl", paneClassName)}>
+      <div ref={pane} className={cn("absolute", !covered && "bg-night/70 backdrop-blur-xl", paneClassName)}>
         <canvas
           ref={canvas}
           aria-hidden
           onTransitionEnd={() => setCovered(drawn)}
           className={cn("absolute inset-0 size-full", drawn ? "opacity-100 transition-opacity duration-350 ease-settle" : "invisible opacity-0")}
         />
-        <div className="relative">{children}</div>
+        <div className="relative h-full">{children}</div>
       </div>
     </div>
   );

@@ -47,7 +47,7 @@ export function RepositoriesPanel({ onAdded }: { onAdded: () => void }) {
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 sm:p-5">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 rounded-card bg-surface p-4 sm:p-5">
         <TextField
           label="Dirección del repositorio"
           type="url"
@@ -72,11 +72,11 @@ export function RepositoriesPanel({ onAdded }: { onAdded: () => void }) {
       </form>
 
       {repositories.length === 0 ? (
-        <EmptyState icon={<Globe className="size-6" />} title="Aún no hay repositorios">
+        <EmptyState icon={<Globe className="size-10" strokeWidth={1.6} />} title="Aún no hay repositorios">
           Un repositorio es una lista de fuentes. Agrega uno para ver su catálogo.
         </EmptyState>
       ) : (
-        <ul aria-label="Repositorios" className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+        <ul aria-label="Repositorios" className="divide-y divide-line overflow-hidden rounded-card bg-surface">
           {repositories.map((repository) => (
             <li key={repository.url} className="flex items-center gap-3 px-4 py-2">
               <div className="min-w-0 flex-1">
