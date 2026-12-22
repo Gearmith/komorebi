@@ -314,7 +314,9 @@ body {
 
   /* Where the launch image drew the mark. See `LAUNCH_BOOT_SCRIPT`. */
   .splash img {
-    transform: translateY(var(--launch-shift, 0));
+    position: absolute;
+    bottom: var(--launch-center, 50%);
+    transform: translateY(50%);
   }
 
   html[data-started] .splash {

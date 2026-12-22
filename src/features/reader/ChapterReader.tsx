@@ -73,17 +73,6 @@ export function ChapterReader({
   useLayoutEffect(() => {
     const strip = main.current;
     if (!strip) return;
-    // The chapter before may still be moving: on iOS a flick that has not ended
-    // takes the scroll back to where it was. Folding the strip to one screen
-    // leaves it nowhere to go; the pages open once it is still.
-    strip.style.height = "100dvh";
-    strip.style.overflow = "hidden";
-    window.scrollTo(0, 0);
-    const unfold = () => {
-      strip.style.removeProperty("height");
-      strip.style.removeProperty("overflow");
-    };
-
     const observer = new IntersectionObserver(
       (entries) => {
         const inView = entries.find((entry) => entry.isIntersecting);
@@ -91,19 +80,62 @@ export function ChapterReader({
       },
       { rootMargin: "-50% 0px -50% 0px" },
     );
-    const timer = setTimeout(() => {
-      unfold();
-      const startPage = savedPage();
-      if (startPage > 0) pageElements.current[startPage]?.scrollIntoView({ block: "start" });
-      else window.scrollTo(0, 0);
-      // Only now: a page passing by meanwhile must not count as read.
+    const followPages = () => {
       for (const element of pageElements.current) if (element) observer.observe(element);
-    }, SETTLE_MS);
+    };
+    const startPage = savedPage();
+    const release = startPage > 0 ? holdPage(strip, startPage) : holdTop(strip, followPages);
+    if (startPage > 0) followPages();
     return () => {
-      clearTimeout(timer);
-      unfold();
+      release();
       observer.disconnect();
     };
+
+    /** Keeps a page in place while the ones above it load and change size, until the reader touches the screen. */
+    function holdPage(strip: HTMLElement, index: number): () => void {
+      const align = () => {
+        ignoreScrollUntil.current = Date.now() + SLIDER_SCROLL_GRACE_MS;
+        pageElements.current[index]?.scrollIntoView({ block: "start" });
+      };
+      align();
+      // Runs before the screen is painted, so the page is never seen moving.
+      const resize = new ResizeObserver(align);
+      resize.observe(strip);
+      const touched = new AbortController();
+      const stop = () => {
+        resize.disconnect();
+        touched.abort();
+      };
+      for (const type of ["pointerdown", "touchstart", "wheel", "keydown"]) {
+        window.addEventListener(type, stop, { passive: true, signal: touched.signal });
+      }
+      return stop;
+    }
+
+    /**
+     * Opens a chapter at its top. The one before may still be moving: on iOS a
+     * flick that has not ended takes the scroll back to where it was. Folding
+     * the strip to one screen leaves it nowhere to go until it is still.
+     */
+    function holdTop(strip: HTMLElement, onStill: () => void): () => void {
+      strip.style.height = "100dvh";
+      strip.style.overflow = "hidden";
+      window.scrollTo(0, 0);
+      const unfold = () => {
+        strip.style.removeProperty("height");
+        strip.style.removeProperty("overflow");
+      };
+      const timer = setTimeout(() => {
+        unfold();
+        window.scrollTo(0, 0);
+        // Only now: a page passing by meanwhile must not count as read.
+        onStill();
+      }, SETTLE_MS);
+      return () => {
+        clearTimeout(timer);
+        unfold();
+      };
+    }
   }, [savedPage, pages.length]);
 
   // Remember the position on every page change, so nothing is lost if the tab closes.
