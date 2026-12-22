@@ -32,9 +32,13 @@ function findShown(selector: string): HTMLElement | null {
   return [...document.querySelectorAll<HTMLElement>(selector)].find(isShown) ?? null;
 }
 
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function until(done: () => boolean): Promise<void> {
   const deadline = performance.now() + MAX_WAIT_MS;
-  while (!done() && performance.now() < deadline) await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  while (!done() && performance.now() < deadline) await pause(POLL_MS);
 }
 
 interface Move {
@@ -53,7 +57,7 @@ function move({ motion, navigate, arrived, coverBefore = null, coverAfter }: Mov
   }
   const root = document.documentElement;
   const named = new Set<HTMLElement>();
-  const name = (element: HTMLElement | null | undefined) => {
+  const name = (element: HTMLElement | null) => {
     if (!element) return;
     element.style.setProperty("view-transition-name", COVER_NAME);
     named.add(element);
@@ -69,7 +73,11 @@ function move({ motion, navigate, arrived, coverBefore = null, coverAfter }: Mov
     navigate();
     await until(arrived);
     clearNames();
-    name(coverAfter?.());
+    const target = coverAfter?.() ?? null;
+    // Without its image the cover would land empty and fill in afterwards.
+    const image = target?.querySelector("img");
+    if (image) await Promise.race([image.decode().catch(() => undefined), pause(MAX_WAIT_MS)]);
+    name(target);
   });
   // A skipped transition rejects `ready`; the screen has changed all the same.
   transition.ready.catch(() => undefined);

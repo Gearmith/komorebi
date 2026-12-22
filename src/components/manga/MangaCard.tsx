@@ -71,7 +71,7 @@ export function MangaGrid({ children, label }: { children: ReactNode; label: str
 
 export function MangaGridSkeleton({ count = 12 }: { count?: number }) {
   return (
-    <div role="status" aria-label="Cargando" className={GRID_CLASSES}>
+    <div role="status" aria-label="Cargando" className={`${GRID_CLASSES} appear-late`}>
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className="flex flex-col gap-2">
           <Skeleton className="aspect-[2/3]" />

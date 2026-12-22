@@ -57,7 +57,7 @@ export function CoverGlow({ url, referer, className }: { url: string; referer: s
   return (
     <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element -- the same proxied file as the cover */}
-      <img ref={markLoaded} src={coverUrl(url, referer)} alt="" onLoad={(event) => markLoaded(event.currentTarget)} className="fade-in-loaded size-full scale-125 object-cover blur-2xl" />
+      <img ref={markLoaded} src={coverUrl(url, referer)} alt="" onLoad={(event) => markLoaded(event.currentTarget)} className="fade-in-loaded size-full scale-125 object-cover blur-2xl will-change-transform" />
     </div>
   );
 }
