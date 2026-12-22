@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Chapter } from "../engines/types";
+import type { LibraryState } from "./types";
 import { emptyLibrary, saveProgress, setChapterRead, toggleFavorite } from "./library";
-import { digestSeries, followedManga, newChapters, parseSeries, type SeriesDigest } from "./series";
+import { alsoReading, digestSeries, followedManga, newChapters, notStarted, parseSeries, type SeriesDigest } from "./series";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date(2026, 11, 22, 10).getTime();
@@ -64,6 +65,34 @@ describe("newChapters", () => {
     expect(newChapters(setChapterRead(state, manga("a"), "9", true), series, NOW)).toEqual([]);
     const reading = saveProgress(state, { ...manga("a"), chapterId: "9", chapterName: "9", page: 0, pageCount: 2 }, NOW);
     expect(newChapters(reading, series, NOW)).toEqual([]);
+  });
+});
+
+describe("alsoReading", () => {
+  const read = (state: LibraryState, id: string, chapterId: string, page: number, now: number) =>
+    saveProgress(state, { ...manga(id), chapterId, chapterName: chapterId, page, pageCount: 10 }, now);
+  const ids = (state: LibraryState, series = {}) => alsoReading(state, series).map((entry) => entry.mangaId);
+
+  it("lists what is being read except the last one, the most recent first", () => {
+    expect(ids(read(read(read(emptyLibrary(), "a", "1", 2, 1), "b", "1", 2, 2), "c", "1", 2, 3))).toEqual(["b", "a"]);
+    expect(ids(read(emptyLibrary(), "a", "1", 2, 1))).toEqual([]);
+  });
+
+  it("leaves out a manga read to the end of its newest chapter, until another comes out", () => {
+    const state = read(read(emptyLibrary(), "a", "9", 9, 1), "b", "1", 2, 2);
+    expect(ids(state, { "s::a": digest("9") })).toEqual([]);
+    expect(ids(state, { "s::a": digest("10") })).toEqual(["a"]);
+    expect(ids(state)).toEqual(["a"]);
+    expect(ids(read(read(emptyLibrary(), "a", "9", 5, 1), "b", "1", 2, 2), { "s::a": digest("9") })).toEqual(["a"]);
+  });
+});
+
+describe("notStarted", () => {
+  it("lists the favorites that were never opened", () => {
+    let state = ["a", "b", "c"].reduce((library, id, index) => toggleFavorite(library, manga(id), index), emptyLibrary());
+    state = saveProgress(state, { ...manga("a"), chapterId: "1", chapterName: "1", page: 0, pageCount: 2 }, 3);
+    state = setChapterRead(state, manga("b"), "1", true);
+    expect(notStarted(state).map((entry) => entry.mangaId)).toEqual(["c"]);
   });
 });
 
