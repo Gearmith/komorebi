@@ -52,9 +52,11 @@ export const LAUNCH_SCREENS: LaunchScreen[] = IPHONE_SCREENS.flatMap(([width, he
 /**
  * Inline script that keeps the mark still when the app takes over from the
  * launch image. iOS centers the image on the whole screen, but the page starts
- * below the status bar, so its own center is lower by half of that bar.
+ * below the status bar, so its own center is lower. Both end at the bottom of
+ * the screen: the mark is placed from there, with the height of the screen,
+ * because the height of the page is not reliable this early.
  */
-export const LAUNCH_BOOT_SCRIPT = `if(navigator.standalone)document.documentElement.style.setProperty("--launch-shift",Math.min(0,(innerHeight-screen.height)/2)+"px")`;
+export const LAUNCH_BOOT_SCRIPT = `if(navigator.standalone)document.documentElement.style.setProperty("--launch-center",screen.height/2+"px")`;
 
 /** Icons for the Android home screen and launch screen. `maskable` ones fill the square: Android cuts the shape. */
 export const APP_ICONS = [
