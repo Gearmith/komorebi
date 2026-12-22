@@ -74,8 +74,9 @@ Favorites, reading progress and installed sources are stored in the browser (`lo
 | `src/features` | One folder per screen: library, discover, sources, manga, reader, settings, access |
 | `src/components` | Shared UI: shell, buttons, fields, feedback, manga cards |
 | `src/proxy.ts` | Runs the access gate before every page and API route |
-| `public/sw.js` | Service worker: opens the app from the device and refreshes it in the background |
+| `public/sw.js` | Service worker: opens the app from the device and refreshes it in the background; keeps the last 400 covers |
 | `src/lib/view-motion.ts` | Motion between screens: covers that grow into their page, the reader opening and closing |
+| `src/lib/liquid-glass.ts` | WebGL glass that bends the cover behind it; `GlassOverImage` places it and falls back to a blur |
 | `src/core/navigation` | Pages visited in the tab, so Back goes to the parent page and never into the reader |
 | `src/core/brand` | Launch images and icons, drawn at build time |
 

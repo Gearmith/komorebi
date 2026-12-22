@@ -7,10 +7,14 @@ const SHELLS = "komorebi-shells-v1";
 const ASSETS = "komorebi-assets-v1";
 /** Chapters kept for reading offline. The app fills and empties it; see `src/lib/saved-chapters.ts`. */
 const CHAPTERS = "komorebi-chapters-v1";
+/** Covers, so they are there as soon as it opens. */
+const COVERS = "komorebi-covers-v1";
 const SHELL_PATHS = ["/", "/discover", "/sources", "/settings", "/manga", "/read"];
 const ASSET_PREFIX = "/_next/static/";
 /** A few deployments' worth of files; the oldest ones go first. */
 const MAX_ASSETS = 160;
+/** Around 20 MB, nearly all of them shrunk; the oldest ones go first. */
+const MAX_COVERS = 400;
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -30,7 +34,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
   if (url.pathname.startsWith(ASSET_PREFIX)) event.respondWith(asset(request));
-  else if (url.pathname === "/api/img" && !url.searchParams.has("w")) event.respondWith(chapterPage(request));
+  else if (url.pathname === "/api/img") event.respondWith(isCover(url) ? cover(event) : chapterPage(request));
   else if (request.mode === "navigate" && SHELL_PATHS.includes(url.pathname)) event.respondWith(page(event, url.pathname));
 });
 
@@ -52,6 +56,29 @@ async function asset(request) {
     await cache.put(request.url, copy).catch(() => undefined);
   }
   return response;
+}
+
+/** Shrunk (`w`) or at its original size (`cover`). */
+function isCover(url) {
+  return url.searchParams.has("w") || url.searchParams.has("cover");
+}
+
+/** The address of a cover names one image, so a stored one is always right. */
+async function cover(event) {
+  const { request } = event;
+  const stored = await caches.match(request.url, { cacheName: COVERS, ignoreVary: true }).catch(() => undefined);
+  if (stored) return stored;
+  const response = await fetch(request);
+  // Stored after answering: the reader does not wait for it.
+  if (response.ok) event.waitUntil(storeCover(request.url, response.clone()).catch(() => undefined));
+  return response;
+}
+
+async function storeCover(url, response) {
+  const cache = await caches.open(COVERS);
+  await cache.put(url, response);
+  const stored = await cache.keys();
+  await Promise.all(stored.slice(0, Math.max(0, stored.length - MAX_COVERS)).map((request) => cache.delete(request)));
 }
 
 /** A chapter page: the saved copy, or the network. */
