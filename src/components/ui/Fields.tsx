@@ -5,7 +5,7 @@ import { Search } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const FIELD_CLASSES =
-  "min-h-11 w-full rounded-xl border border-control-line bg-surface px-3.5 text-base text-ink placeholder:text-ink-muted transition-colors duration-200 hover:border-ink-muted";
+  "min-h-12 w-full border border-transparent bg-surface-muted px-4 text-[1.0625rem] text-ink placeholder:text-ink-muted";
 
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -20,7 +20,7 @@ export function TextField({ label, hint, error, hideLabel = false, className, ..
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className={cn("text-sm font-medium", hideLabel && "sr-only")}>
+      <label htmlFor={id} className={cn("text-[0.9375rem] font-semibold", hideLabel && "sr-only")}>
         {label}
       </label>
       <input
@@ -28,7 +28,7 @@ export function TextField({ label, hint, error, hideLabel = false, className, ..
         {...props}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={cn(FIELD_CLASSES, error && "border-danger")}
+        className={cn(FIELD_CLASSES, "rounded-2xl", error && "border-danger")}
       />
       {error ? (
         <p id={`${id}-error`} role="alert" className="text-sm text-danger">
@@ -56,8 +56,8 @@ export function SearchField({ label, className, ...props }: SearchFieldProps) {
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-muted" />
-      <input id={id} type="search" enterKeyHint="search" {...props} className={cn(FIELD_CLASSES, "rounded-full pl-10")} />
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-ink-muted" />
+      <input id={id} type="search" enterKeyHint="search" {...props} className={cn(FIELD_CLASSES, "rounded-full pl-11.5")} />
     </div>
   );
 }
@@ -72,10 +72,10 @@ export function SelectField({ label, hideLabel = false, className, children, ...
   const id = useId();
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className={cn("text-sm font-medium", hideLabel && "sr-only")}>
+      <label htmlFor={id} className={cn("text-[0.9375rem] font-semibold", hideLabel && "sr-only")}>
         {label}
       </label>
-      <select id={id} {...props} className={cn(FIELD_CLASSES, "cursor-pointer pr-8")}>
+      <select id={id} {...props} className={cn(FIELD_CLASSES, "cursor-pointer rounded-2xl pr-8")}>
         {children}
       </select>
     </div>
@@ -87,18 +87,19 @@ interface SegmentedProps<T extends string | number> {
   value: T;
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
+  className?: string;
 }
 
 /** Small set of mutually exclusive choices, shown as a pill group. */
-export function Segmented<T extends string | number>({ label, value, options, onChange }: SegmentedProps<T>) {
+export function Segmented<T extends string | number>({ label, value, options, onChange, className }: SegmentedProps<T>) {
   const selected = options.findIndex((option) => option.value === value);
   return (
-    <div role="group" aria-label={label} className="relative inline-grid max-w-full auto-cols-fr grid-flow-col self-start rounded-full bg-surface-muted p-1">
+    <div role="group" aria-label={label} className={cn("relative grid max-w-full auto-cols-fr grid-flow-col rounded-full bg-surface-muted p-0.75", className)}>
       {selected >= 0 && (
         <span
           aria-hidden
-          className="absolute inset-y-1 left-1 rounded-full bg-surface-raised shadow-soft transition-transform duration-350 ease-settle"
-          style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${selected * 100}%)` }}
+          className="absolute inset-y-0.75 left-0.75 rounded-full bg-surface-raised shadow-soft transition-transform duration-350 ease-settle"
+          style={{ width: `calc((100% - 0.375rem) / ${options.length})`, transform: `translateX(${selected * 100}%)` }}
         />
       )}
       {options.map((option) => (
@@ -108,7 +109,7 @@ export function Segmented<T extends string | number>({ label, value, options, on
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
           className={cn(
-            "relative min-h-11 cursor-pointer rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-200 [-webkit-tap-highlight-color:transparent] sm:min-h-9",
+            "relative min-h-11 cursor-pointer rounded-full px-3 text-[0.9375rem] font-semibold whitespace-nowrap transition-colors duration-200 [-webkit-tap-highlight-color:transparent]",
             option.value === value ? "text-ink" : "text-ink-muted hover:text-ink",
           )}
         >
@@ -129,13 +130,13 @@ interface SwitchProps {
 export function Switch({ label, description, checked, onChange }: SwitchProps) {
   const id = useId();
   return (
-    <div className="flex min-h-11 items-center justify-between gap-4">
+    <div className="flex min-h-16 items-center justify-between gap-3 py-2">
       <div>
-        <p id={`${id}-label`} className="font-medium">
+        <p id={`${id}-label`} className="text-[1.0625rem] leading-5.5">
           {label}
         </p>
         {description && (
-          <p id={`${id}-description`} className="text-sm text-ink-muted">
+          <p id={`${id}-description`} className="text-[0.8125rem] leading-4.5 text-ink-muted">
             {description}
           </p>
         )}
@@ -148,15 +149,15 @@ export function Switch({ label, description, checked, onChange }: SwitchProps) {
         aria-describedby={description ? `${id}-description` : undefined}
         onClick={() => onChange(!checked)}
         className={cn(
-          "relative h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors duration-200",
+          "relative h-8 w-13 shrink-0 cursor-pointer rounded-full transition-colors duration-200",
           "before:absolute before:-inset-2 before:content-['']",
-          checked ? "bg-accent" : "bg-control-line",
+          checked ? "bg-(--switch)" : "bg-control-line",
         )}
       >
         <span
           aria-hidden
           className={cn(
-            "absolute top-1 left-1 size-5 rounded-full bg-[#fffdf9] shadow-soft transition-transform duration-200",
+            "absolute top-0.75 left-0.75 size-6.5 rounded-full bg-white shadow-soft transition-transform duration-200",
             checked && "translate-x-5",
           )}
         />

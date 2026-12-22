@@ -1,24 +1,27 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
-import { Download, LogOut, Trash2, Upload } from "lucide-react";
-import { PageHeader } from "@/components/shell/AppShell";
+import { ChevronRight } from "lucide-react";
+import { SheetPage } from "@/components/shell/SheetPage";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Feedback";
 import { Segmented, Switch } from "@/components/ui/Fields";
-import { emptyLibrary, parseLibraryState, updateSettings } from "@/core/library/library";
+import { clearHistory, emptyLibrary, parseLibraryState, updateSettings } from "@/core/library/library";
 import { SAVED_CHAPTERS_LIMIT_BYTES } from "@/core/chapters/policy";
 import { CHAPTERS_AHEAD_OPTIONS, type LibraryState, type ThemePreference } from "@/core/library/types";
-import { replaceLibrary, updateLibrary, useLibrary } from "@/features/library/store";
+import { PAPER_OPTIONS, paperAttributes, shownPaper } from "@/features/reader/paper";
+import { replaceLibrary, updateLibrary, useLibrary, useLibraryReady } from "@/features/library/store";
 import { apiGet } from "@/lib/api";
 import { deleteSavedChapters, useSavedChapters } from "@/lib/saved-chapters";
 import { clearDeviceCaches } from "@/lib/stored-responses";
+import { cn } from "@/lib/cn";
 import { applyTheme } from "@/lib/theme";
 
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
-  { value: "system", label: "Sistema" },
+  { value: "system", label: "Auto" },
   { value: "light", label: "Claro" },
   { value: "dark", label: "Oscuro" },
 ];
@@ -33,7 +36,7 @@ export function SettingsView() {
   const library = useLibrary();
   const fileInput = useRef<HTMLInputElement>(null);
   const [pendingImport, setPendingImport] = useState<LibraryState | null>(null);
-  const [confirmingClear, setConfirmingClear] = useState(false);
+  const [confirming, setConfirming] = useState<"history" | "library" | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
   const { theme } = library.settings;
@@ -71,7 +74,7 @@ export function SettingsView() {
   const finish = (state: LibraryState, message: string) => {
     const persisted = replaceLibrary(state);
     setPendingImport(null);
-    setConfirmingClear(false);
+    setConfirming(null);
     setFeedback(
       persisted
         ? { tone: "positive", message }
@@ -79,91 +82,129 @@ export function SettingsView() {
     );
   };
 
+  const { hideUnreadTitles, showAdultSources } = library.settings;
+  const active = library.sources.length;
   return (
-    <>
-      <PageHeader title="Ajustes" />
-      <div className="flex max-w-2xl flex-col gap-6">
-        <Section title="Apariencia">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="font-medium">Tema</p>
-            <Segmented
-              label="Tema"
-              value={theme}
-              options={THEME_OPTIONS}
-              onChange={(value) => updateLibrary((state) => updateSettings(state, { theme: value }))}
-            />
-          </div>
-        </Section>
-
-        <SavedChaptersSection />
-
-        <Section title="Catálogo">
-          <Switch
-            label="Mostrar fuentes +18"
-            description="Incluye en el catálogo las fuentes solo para adultos."
-            checked={library.settings.showAdultSources}
-            onChange={(checked) => updateLibrary((state) => updateSettings(state, { showAdultSources: checked }))}
+    <SheetPage title="Ajustes" back="/">
+      <Group title="Apariencia">
+        <div className="py-2.5">
+          <Segmented
+            label="Apariencia"
+            value={theme}
+            options={THEME_OPTIONS}
+            // The paper follows the theme again until the reader picks another.
+            onChange={(value) => updateLibrary((state) => updateSettings(state, { theme: value, paper: "auto" }))}
+            className="-mx-1"
           />
-        </Section>
+        </div>
+      </Group>
 
-        <Section title="Tu biblioteca" description="Los favoritos, el progreso y las fuentes se guardan solo en este dispositivo. Expórtalos para tener una copia o llevarlos a otro.">
-          <div className="flex flex-wrap gap-2">
-            <Button icon={<Download aria-hidden className="size-4" />} onClick={exportLibrary}>
-              Exportar biblioteca
-            </Button>
-            <Button icon={<Upload aria-hidden className="size-4" />} onClick={() => fileInput.current?.click()}>
-              Importar biblioteca
-            </Button>
-            <input ref={fileInput} type="file" accept="application/json,.json" onChange={onFileChosen} className="sr-only" tabIndex={-1} aria-hidden />
-            <Button variant="danger" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => setConfirmingClear(true)}>
-              Borrar biblioteca
-            </Button>
-          </div>
+      <Group title="Lectura">
+        <Switch
+          label="Ocultar títulos sin leer"
+          description="Evita spoilers en la lista y al terminar"
+          checked={hideUnreadTitles}
+          onChange={(checked) => updateLibrary((state) => updateSettings(state, { hideUnreadTitles: checked }))}
+        />
+        <PaperPicker />
+      </Group>
 
-          {pendingImport && (
-            <Notice title="¿Reemplazar tu biblioteca actual?">
-              <p>
-                El archivo tiene {summarize(pendingImport)}. Reemplaza lo que hay ahora: {summarize(library)}.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="sm" variant="primary" onClick={() => finish(pendingImport, "Biblioteca importada.")}>
-                  Reemplazar biblioteca
-                </Button>
-                <Button size="sm" onClick={() => setPendingImport(null)}>
-                  Cancelar
-                </Button>
-              </div>
-            </Notice>
-          )}
+      <SavedChaptersGroup />
 
-          {confirmingClear && (
-            <Notice tone="danger" title="¿Borrar todo?">
-              <p>Se borran {summarize(library)} de este dispositivo. No se puede deshacer; exporta antes si quieres una copia.</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="sm" variant="danger" onClick={() => finish(emptyLibrary(), "Biblioteca borrada.")}>
-                  Borrar biblioteca
-                </Button>
-                <Button size="sm" onClick={() => setConfirmingClear(false)}>
-                  Cancelar
-                </Button>
-              </div>
-            </Notice>
-          )}
+      <Group title="Contenido">
+        <Link href="/sources" className="flex min-h-13.5 items-center text-[1.0625rem]">
+          <span className="flex-1">Fuentes</span>
+          <span className="text-[0.9375rem] text-ink-muted">
+            {active} {active === 1 ? "activa" : "activas"}
+          </span>
+          <ChevronRight aria-hidden className="ml-1.5 size-4.5 text-ink-muted" />
+        </Link>
+        <Switch
+          label="Mostrar fuentes +18"
+          description="Aparecen en el catálogo"
+          checked={showAdultSources}
+          onChange={(checked) => updateLibrary((state) => updateSettings(state, { showAdultSources: checked }))}
+        />
+      </Group>
 
-          {feedback && <Notice tone={feedback.tone}>{feedback.message}</Notice>}
-        </Section>
+      <Group title="Datos" note="Los favoritos, el progreso y las fuentes se guardan solo en este dispositivo. Expórtalos para tener una copia.">
+        <RowButton onClick={exportLibrary}>Exportar biblioteca</RowButton>
+        <RowButton onClick={() => fileInput.current?.click()}>Importar biblioteca</RowButton>
+        <RowButton danger onClick={() => setConfirming("history")}>
+          Borrar historial
+        </RowButton>
+        <RowButton danger onClick={() => setConfirming("library")}>
+          Borrar biblioteca
+        </RowButton>
+      </Group>
+      <input ref={fileInput} type="file" accept="application/json,.json" onChange={onFileChosen} className="sr-only" tabIndex={-1} aria-hidden />
 
-        <AccessSection />
+      {pendingImport && (
+        <Confirmation
+          title="¿Reemplazar tu biblioteca actual?"
+          confirm="Reemplazar biblioteca"
+          onConfirm={() => finish(pendingImport, "Biblioteca importada.")}
+          onCancel={() => setPendingImport(null)}
+        >
+          El archivo tiene {summarize(pendingImport)}. Reemplaza lo que hay ahora: {summarize(library)}.
+        </Confirmation>
+      )}
+      {confirming === "history" && (
+        <Confirmation
+          danger
+          title="¿Borrar el historial?"
+          confirm="Borrar historial"
+          onConfirm={() => finish(clearHistory(library), "Historial borrado.")}
+          onCancel={() => setConfirming(null)}
+        >
+          Se olvidan los capítulos leídos y la página en que quedaste en {library.progress.length} mangas. Los favoritos se quedan. No se puede deshacer.
+        </Confirmation>
+      )}
+      {confirming === "library" && (
+        <Confirmation
+          danger
+          title="¿Borrar todo?"
+          confirm="Borrar biblioteca"
+          onConfirm={() => finish(emptyLibrary(), "Biblioteca borrada.")}
+          onCancel={() => setConfirming(null)}
+        >
+          Se borran {summarize(library)} de este dispositivo. No se puede deshacer; exporta antes si quieres una copia.
+        </Confirmation>
+      )}
+      {feedback && (
+        <Notice tone={feedback.tone} className="mt-3">
+          {feedback.message}
+        </Notice>
+      )}
 
-        <Section title="Sobre las fuentes">
-          <p className="text-ink-muted">
-            Las fuentes de los repositorios son extensiones de Android, que un sitio web no puede ejecutar. Komorebi lee los sitios con sus
-            propios motores: MangaDex, InManga, MangaOni y los sitios hechos con los temas Madara y MangaThemesia. Las demás fuentes aparecen en
-            el catálogo, pero aún no se pueden leer, y algunos sitios bloquean los lectores automáticos.
-          </p>
-        </Section>
+      <AccessGroup />
+    </SheetPage>
+  );
+}
+
+function PaperPicker() {
+  const { paper } = useLibrary().settings;
+  const ready = useLibraryReady();
+  const shown = ready ? shownPaper(paper) : null;
+  return (
+    <div className="pt-3 pb-3.5">
+      <p className="text-[1.0625rem] leading-5.5">Papel</p>
+      <div role="group" aria-label="Papel del lector" className="mt-2.5 flex gap-2.5">
+        {PAPER_OPTIONS.map(({ value, label }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={shown === value}
+            onClick={() => updateLibrary((state) => updateSettings(state, { paper: value }))}
+            className={cn("h-16 flex-1 cursor-pointer rounded-2xl", shown === value ? "shadow-[0_0_0_2.5px_var(--accent)]" : "shadow-[0_0_0_1px_rgb(128_128_140/0.45)]")}
+          >
+            <span {...paperAttributes(value)} className="flex size-full items-center justify-center rounded-2xl bg-paper text-[0.9375rem] font-semibold">
+              {label}
+            </span>
+          </button>
+        ))}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -174,40 +215,41 @@ function megabytes(bytes: number): string {
 }
 
 /** Chapters kept on the device: how many, how much they take and how to remove them. */
-function SavedChaptersSection() {
+function SavedChaptersGroup() {
   const { chaptersAhead } = useLibrary().settings;
   const saved = useSavedChapters();
   const bytes = saved.reduce((sum, chapter) => sum + chapter.bytes, 0);
   return (
-    <Section
+    <Group
       title="Capítulos guardados"
-      description={`Mientras lees, los capítulos siguientes se guardan para abrir sin conexión. Los anteriores se borran solos y nunca ocupan más de ${megabytes(SAVED_CHAPTERS_LIMIT_BYTES)}.`}
+      note={`Los siguientes se guardan mientras lees, para abrir sin conexión. Los anteriores se borran solos y nunca pasan de ${megabytes(SAVED_CHAPTERS_LIMIT_BYTES)}.`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-medium">Guardar por adelantado</p>
+      <div className="py-3">
+        <p className="mb-2.5 text-[1.0625rem] leading-5.5">Guardar por adelantado</p>
         <Segmented
           label="Capítulos por adelantado"
           value={chaptersAhead}
           options={AHEAD_OPTIONS}
           onChange={(value) => updateLibrary((state) => updateSettings(state, { chaptersAhead: value }))}
+          className="-mx-1"
         />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-ink-muted tabular-nums">
-          {saved.length === 0 ? "No hay capítulos guardados." : `${saved.length} ${saved.length === 1 ? "capítulo" : "capítulos"}, ${megabytes(bytes)}`}
+      <div className="flex min-h-13.5 items-center justify-between gap-3">
+        <p className="text-[1.0625rem] tabular-nums">
+          {saved.length === 0 ? "Ninguno todavía" : `${saved.length} ${saved.length === 1 ? "capítulo" : "capítulos"}, ${megabytes(bytes)}`}
         </p>
         {saved.length > 0 && (
-          <Button size="sm" variant="danger" icon={<Trash2 aria-hidden className="size-4" />} onClick={() => void deleteSavedChapters()}>
-            Borrar capítulos
+          <Button variant="danger" className="-mr-4" onClick={() => void deleteSavedChapters()}>
+            Vaciar
           </Button>
         )}
       </div>
-    </Section>
+    </Group>
   );
 }
 
 /** Shown only when this deployment asks for a password. */
-function AccessSection() {
+function AccessGroup() {
   const router = useRouter();
   const { data } = useSWR<{ enabled: boolean }>("/api/access", apiGet, { revalidateOnFocus: false });
   const [signingOut, setSigningOut] = useState(false);
@@ -222,24 +264,52 @@ function AccessSection() {
   };
 
   return (
-    <Section title="Acceso" description="Esta app está protegida con contraseña. Tu biblioteca se queda en este dispositivo al cerrar sesión.">
-      <div>
-        <Button icon={<LogOut aria-hidden className="size-4" />} loading={signingOut} onClick={signOut}>
-          Cerrar sesión
-        </Button>
-      </div>
-    </Section>
+    <Group title="Acceso" note="Tu biblioteca se queda en este dispositivo al cerrar sesión.">
+      <RowButton disabled={signingOut} onClick={signOut}>
+        {signingOut ? "Cerrando sesión" : "Cerrar sesión"}
+      </RowButton>
+    </Group>
   );
 }
 
-function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+/** Rows about one subject on a card, with an explanation under it. */
+function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 sm:p-5">
-      <div>
-        <h2 className="font-display text-xl font-medium">{title}</h2>
-        {description && <p className="mt-1 text-sm text-ink-muted">{description}</p>}
-      </div>
-      {children}
+    <section className="mt-5">
+      <h2 className="mb-2 ml-1 text-[0.9375rem] leading-5 font-semibold text-ink-muted">{title}</h2>
+      <div className="divide-y divide-line rounded-card bg-surface px-4">{children}</div>
+      {note && <p className="mx-1 mt-2 text-[0.8125rem] leading-4.5 text-ink-muted">{note}</p>}
     </section>
+  );
+}
+
+function RowButton({ danger = false, children, ...props }: { danger?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" {...props} className={cn("block min-h-13.5 w-full cursor-pointer text-left text-[1.0625rem] disabled:opacity-55", danger && "text-danger")}>
+      {children}
+    </button>
+  );
+}
+
+interface ConfirmationProps {
+  title: string;
+  confirm: string;
+  danger?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+  children: ReactNode;
+}
+
+function Confirmation({ title, confirm, danger = false, onConfirm, onCancel, children }: ConfirmationProps) {
+  return (
+    <Notice tone={danger ? "danger" : "info"} title={title} className="mt-3">
+      <p>{children}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant={danger ? "danger" : "primary"} onClick={onConfirm}>
+          {confirm}
+        </Button>
+        <Button onClick={onCancel}>Cancelar</Button>
+      </div>
+    </Notice>
   );
 }

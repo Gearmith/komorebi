@@ -1,5 +1,5 @@
 /** Colors of the screen shown while the app starts. They match `--bg` in `globals.css`. */
-export const LAUNCH_BACKGROUND = { light: "#faf6f0", dark: "#1b1714" } as const;
+export const LAUNCH_BACKGROUND = { light: "#ffffff", dark: "#0c0e13" } as const;
 export type LaunchTheme = keyof typeof LAUNCH_BACKGROUND;
 
 /** Side of the mark on the launch screen, in CSS pixels. The in-app splash uses the same size. */
@@ -50,13 +50,11 @@ export const LAUNCH_SCREENS: LaunchScreen[] = IPHONE_SCREENS.flatMap(([width, he
 );
 
 /**
- * Inline script that keeps the mark still when the app takes over from the
- * launch image. iOS centers the image on the whole screen, but the page starts
- * below the status bar, so its own center is lower. Both end at the bottom of
- * the screen: the mark is placed from there, with the height of the screen,
- * because the height of the page is not reliable this early.
+ * Inline script that tells the styles the height of the screen. iOS centers
+ * the launch image on it, and the mark of the app must land in the same place;
+ * the height of the page is not reliable this early.
  */
-export const LAUNCH_BOOT_SCRIPT = `if(navigator.standalone)document.documentElement.style.setProperty("--launch-center",screen.height/2+"px")`;
+export const LAUNCH_BOOT_SCRIPT = `if(navigator.standalone)document.documentElement.style.setProperty("--screen-height",screen.height+"px")`;
 
 /** Icons for the Android home screen and launch screen. `maskable` ones fill the square: Android cuts the shape. */
 export const APP_ICONS = [

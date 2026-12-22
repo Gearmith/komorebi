@@ -3,12 +3,12 @@
 import { useEffect, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
-import { ArrowLeft, LoaderCircle } from "lucide-react";
+import { ChevronLeft, LoaderCircle } from "lucide-react";
 import { BackLink } from "@/components/shell/BackLink";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Feedback";
 import { chaptersToKeep } from "@/core/chapters/policy";
-import { findProgress, mangaKey } from "@/core/library/library";
+import { findProgress, isChapterRead, mangaKey } from "@/core/library/library";
 import type { LibraryManga, MangaRef } from "@/core/library/types";
 import { useLibrary, useLibraryReady } from "@/features/library/store";
 import { describeError, sourceUrl, type MangaResponse, type PagesResponse } from "@/lib/api";
@@ -17,12 +17,13 @@ import { loadPages, saveChapters } from "@/lib/saved-chapters";
 import { preloadApi, useStoredApi } from "@/lib/stored-responses";
 import { leaveReader } from "@/lib/view-motion";
 import { ChapterReader } from "./ChapterReader";
+import { paperAttributes } from "./paper";
 
 /** The pages in view come first, and a chapter opened by mistake is not saved. */
 const SAVE_AFTER_MS = 4000;
 const SWR_OPTIONS = { revalidateOnFocus: false, shouldRetryOnError: false };
 
-/** Loads a chapter and hands it to the reader. Always dark, whatever the app theme. */
+/** Loads a chapter and hands it to the reader. */
 export function ReaderView() {
   const params = useSearchParams();
   const library = useLibrary();
@@ -68,7 +69,7 @@ export function ReaderView() {
   if (!ready || (canLoad && pages.isLoading)) {
     return (
       <ReaderFrame>
-        <div role="status" className="appear-late flex min-h-dvh flex-col items-center justify-center gap-3 text-reader-muted">
+        <div role="status" className="appear-late flex min-h-dvh flex-col items-center justify-center gap-3 text-ink-muted">
           <LoaderCircle aria-hidden className="size-7 animate-spin" />
           Cargando capítulo
         </div>
@@ -106,6 +107,9 @@ export function ReaderView() {
       ? { ...mangaRef, title: known.title, coverUrl: known.coverUrl, imageReferer: known.imageReferer }
       : null;
 
+  // For a chapter opened again: the first one after it that waits to be read.
+  const nextUnread = chapters.slice(0, Math.max(chapterIndex, 0)).findLast((chapter) => !isChapterRead(library, mangaRef, chapter.id)) ?? null;
+
   const chapterName = chapters[chapterIndex]?.name ?? (saved?.chapterId === chapterId ? saved.chapterName : "Capítulo");
 
   return (
@@ -119,6 +123,9 @@ export function ReaderView() {
         pages={pages.data.pages}
         imageReferer={pages.data.imageReferer}
         nextChapter={nextChapter}
+        nextUnread={nextUnread}
+        position={chapterIndex >= 0 ? chapters.length - chapterIndex : null}
+        total={chapters.length}
         previousChapter={chapterIndex >= 0 ? (chapters[chapterIndex + 1] ?? null) : null}
       />
     </ReaderFrame>
@@ -126,8 +133,11 @@ export function ReaderView() {
 }
 
 function ReaderFrame({ children }: { children: ReactNode }) {
+  const { paper } = useLibrary().settings;
   return (
-    <div data-reader="" data-theme="dark" className="min-h-dvh bg-reader-bg text-reader-ink">
+    <div data-reader="" {...paperAttributes(paper)} className="min-h-dvh bg-paper text-ink transition-colors duration-200">
+      {/* The clock keeps a black strip of its own, whatever the paper. */}
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-10 h-[env(safe-area-inset-top)] bg-black" />
       {children}
     </div>
   );
@@ -140,7 +150,7 @@ function ReaderMessage({ backHref, children }: { backHref: string; children: Rea
         {children}
         <div>
           <BackLink href={backHref} leave={leaveReader} className={buttonClasses("secondary")}>
-            <ArrowLeft aria-hidden className="size-4" />
+            <ChevronLeft aria-hidden className="size-4" />
             Volver
           </BackLink>
         </div>

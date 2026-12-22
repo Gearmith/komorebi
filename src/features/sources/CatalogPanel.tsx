@@ -35,7 +35,7 @@ export function CatalogPanel({ onAddRepository }: { onAddRepository: () => void 
   if (!repository) {
     return (
       <EmptyState
-        icon={<Globe className="size-6" />}
+        icon={<Globe className="size-10" strokeWidth={1.6} />}
         title="Primero agrega un repositorio"
         action={
           <Button variant="primary" onClick={onAddRepository}>
@@ -154,11 +154,11 @@ function RepositoryCatalog({ repository }: { repository: Repository }) {
       </p>
 
       {matches.length === 0 ? (
-        <EmptyState icon={<SearchX className="size-6" />} title="Ninguna fuente coincide">
+        <EmptyState icon={<SearchX className="size-10" strokeWidth={1.6} />} title="Ninguna fuente coincide">
           Prueba con otro nombre o idioma.
         </EmptyState>
       ) : (
-        <ul aria-label="Catálogo" className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+        <ul aria-label="Catálogo" className="divide-y divide-line overflow-hidden rounded-card bg-surface">
           {matches.slice(0, visibleCount).map((source) => {
             const installed = library.sources.some((candidate) => candidate.key === source.id);
             const incompatible = library.incompatible[source.id];
