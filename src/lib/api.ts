@@ -84,6 +84,11 @@ export function coverUrl(url: string, referer: string): string {
   return url ? withParams("/api/img", { u: url, r: referer, w: COVER_WIDTH }) : "";
 }
 
+/** A cover at its original size. `cover` tells the service worker to keep it, unlike a chapter page. */
+export function fullCoverUrl(url: string, referer: string): string {
+  return url ? withParams("/api/img", { u: url, r: referer, cover: 1 }) : "";
+}
+
 const ERROR_MESSAGES: Record<string, string> = {
   offline: "Parece que no hay conexión. Revísala e inténtalo de nuevo.",
   unauthorized: "Tu sesión terminó. Vuelve a entrar.",

@@ -32,6 +32,8 @@ export function GlassOverImage({ src, className, paneClassName, children }: Glas
   const pane = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [drawn, setDrawn] = useState(false);
+  /** The glass has finished fading in over the plain pane, which can go. */
+  const [covered, setCovered] = useState(false);
 
   useEffect(() => {
     const [frameElement, image, paneElement, canvasElement] = [frame.current, picture.current, pane.current, canvas.current];
@@ -109,6 +111,7 @@ export function GlassOverImage({ src, className, paneClassName, children }: Glas
         event.preventDefault();
         glass = null;
         setDrawn(false);
+        setCovered(false);
       },
       { signal },
     );
@@ -135,8 +138,13 @@ export function GlassOverImage({ src, className, paneClassName, children }: Glas
         className="absolute inset-x-0 max-w-none object-cover"
         style={{ top: `${-SLACK * 100}%`, width: "100%", height: `${(1 + 2 * SLACK) * 100}%`, objectPosition: `${FOCUS.x * 100}% ${FOCUS.y * 100}%` }}
       />
-      <div ref={pane} className={cn("absolute", !drawn && "bg-reader-bg/70 backdrop-blur-xl", paneClassName)}>
-        <canvas ref={canvas} aria-hidden className={cn("absolute inset-0 size-full", !drawn && "invisible")} />
+      <div ref={pane} className={cn("absolute", !covered && "bg-reader-bg/70 backdrop-blur-xl", paneClassName)}>
+        <canvas
+          ref={canvas}
+          aria-hidden
+          onTransitionEnd={() => setCovered(drawn)}
+          className={cn("absolute inset-0 size-full", drawn ? "opacity-100 transition-opacity duration-350 ease-settle" : "invisible opacity-0")}
+        />
         <div className="relative">{children}</div>
       </div>
     </div>

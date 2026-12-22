@@ -2,7 +2,7 @@ import { Play } from "lucide-react";
 import { ReaderLink } from "@/components/manga/ReaderLink";
 import { GlassOverImage } from "@/components/ui/GlassOverImage";
 import type { Progress } from "@/core/library/types";
-import { imageProxyUrl } from "@/lib/api";
+import { fullCoverUrl } from "@/lib/api";
 
 /** The manga read last: its cover, and a pane of glass that returns to the page. */
 export function ContinueCard({ entry }: { entry: Progress }) {
@@ -12,7 +12,7 @@ export function ContinueCard({ entry }: { entry: Progress }) {
     <ReaderLink manga={entry} chapterId={entry.chapterId} className="pressable block max-w-2xl rounded-4xl shadow-soft">
       <GlassOverImage
         // The full cover: at this size the one made for the grid looks soft.
-        src={imageProxyUrl(entry.coverUrl, entry.imageReferer)}
+        src={fullCoverUrl(entry.coverUrl, entry.imageReferer)}
         className="aspect-[10/9] rounded-4xl bg-reader-bg sm:aspect-[2/1]"
         paneClassName="inset-x-2.5 bottom-2.5 rounded-[1.375rem] px-4 py-3.5"
       >

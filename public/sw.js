@@ -7,13 +7,13 @@ const SHELLS = "komorebi-shells-v1";
 const ASSETS = "komorebi-assets-v1";
 /** Chapters kept for reading offline. The app fills and empties it; see `src/lib/saved-chapters.ts`. */
 const CHAPTERS = "komorebi-chapters-v1";
-/** Covers at the size the app shows them, so they are there as soon as it opens. */
+/** Covers, so they are there as soon as it opens. */
 const COVERS = "komorebi-covers-v1";
 const SHELL_PATHS = ["/", "/discover", "/sources", "/settings", "/manga", "/read"];
 const ASSET_PREFIX = "/_next/static/";
 /** A few deployments' worth of files; the oldest ones go first. */
 const MAX_ASSETS = 160;
-/** Around 20 MB; the oldest ones go first. */
+/** Around 20 MB, nearly all of them shrunk; the oldest ones go first. */
 const MAX_COVERS = 400;
 
 self.addEventListener("install", (event) => {
@@ -34,7 +34,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
   if (url.pathname.startsWith(ASSET_PREFIX)) event.respondWith(asset(request));
-  else if (url.pathname === "/api/img") event.respondWith(url.searchParams.has("w") ? cover(event) : chapterPage(request));
+  else if (url.pathname === "/api/img") event.respondWith(isCover(url) ? cover(event) : chapterPage(request));
   else if (request.mode === "navigate" && SHELL_PATHS.includes(url.pathname)) event.respondWith(page(event, url.pathname));
 });
 
@@ -56,6 +56,11 @@ async function asset(request) {
     await cache.put(request.url, copy).catch(() => undefined);
   }
   return response;
+}
+
+/** Shrunk (`w`) or at its original size (`cover`). */
+function isCover(url) {
+  return url.searchParams.has("w") || url.searchParams.has("cover");
 }
 
 /** The address of a cover names one image, so a stored one is always right. */
