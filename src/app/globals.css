@@ -124,6 +124,26 @@ body {
   }
 }
 
+/*
+ * Browsers replay an animation when a hidden page is shown again, and the
+ * router hides pages instead of removing them. `AppShell` marks the entrances
+ * that already played.
+ */
+[data-played] {
+  animation: none !important;
+}
+
+/* Placeholders wait a moment: most answers are on the device and arrive first. */
+@utility appear-late {
+  animation: screen-in 200ms ease-out 250ms backwards;
+}
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @utility animate-shimmer {
   animation: shimmer 900ms ease-in-out infinite alternate;
 }
@@ -217,6 +237,14 @@ body {
   animation-timing-function: var(--ease-settle);
 }
 
+/* The bar is the same on both screens: fading it into itself would make it blink. */
+[data-motion="cover"]::view-transition-old(tab-bar) {
+  display: none;
+}
+[data-motion="cover"]::view-transition-new(tab-bar) {
+  animation: none;
+}
+
 [data-motion="cover"]::view-transition-old(root),
 [data-motion="cover"]::view-transition-new(root) {
   animation-duration: 260ms;
@@ -282,6 +310,11 @@ body {
     transition:
       opacity 200ms ease-out,
       visibility 200ms;
+  }
+
+  /* Where the launch image drew the mark. See `LAUNCH_BOOT_SCRIPT`. */
+  .splash img {
+    transform: translateY(var(--launch-shift, 0));
   }
 
   html[data-started] .splash {

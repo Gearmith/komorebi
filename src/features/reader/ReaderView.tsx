@@ -68,7 +68,7 @@ export function ReaderView() {
   if (!ready || (canLoad && pages.isLoading)) {
     return (
       <ReaderFrame>
-        <div role="status" className="flex min-h-dvh flex-col items-center justify-center gap-3 text-reader-muted">
+        <div role="status" className="appear-late flex min-h-dvh flex-col items-center justify-center gap-3 text-reader-muted">
           <LoaderCircle aria-hidden className="size-7 animate-spin" />
           Cargando capítulo
         </div>
