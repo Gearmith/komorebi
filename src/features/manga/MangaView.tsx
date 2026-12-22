@@ -21,6 +21,8 @@ import { preloadApi, useStoredApi } from "@/lib/stored-responses";
 import { leaveManga, openedManga } from "@/lib/view-motion";
 import { ChapterList } from "./ChapterList";
 
+const NOTICEABLE_WAIT_MS = 250;
+
 export function MangaView() {
   const params = useSearchParams();
   const library = useLibrary();
@@ -53,6 +55,15 @@ function MangaDetails({ source, mangaRef }: { source: InstalledSource; mangaRef:
   const [oldestFirst, setOldestFirst] = useState(false);
   const { data, error, retry } = useStoredApi<MangaResponse>(sourceUrl("manga", source, { id: mangaRef.mangaId }));
   const saved = useSavedChapters();
+  // Details that were ready are simply there; only the ones waited for make an entrance.
+  const [waited, setWaited] = useState(false);
+  const hasData = data !== undefined;
+  useEffect(() => {
+    if (hasData) return;
+    const timer = setTimeout(() => setWaited(true), NOTICEABLE_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [hasData]);
+  const entrance = waited ? "animate-rise" : undefined;
 
   const favorite = isFavorite(library, mangaRef);
   const progress = findProgress(library, mangaRef);
@@ -120,7 +131,7 @@ function MangaDetails({ source, mangaRef }: { source: InstalledSource; mangaRef:
         </div>
 
         {manga ? (
-          <div className="animate-rise">
+          <div className={entrance}>
             <div className="mt-6 flex gap-2">
               {startChapter && (
                 <ReaderLink manga={mangaRef} chapterId={startChapter.id} className={cn(buttonClasses("primary"), "min-w-0 flex-1 sm:flex-none")}>
@@ -172,7 +183,7 @@ function MangaDetails({ source, mangaRef }: { source: InstalledSource; mangaRef:
 
       {error ? <LoadError error={error} retry={retry} /> : null}
       {data && (
-      <section className="animate-rise" aria-labelledby="chapters-heading">
+      <section className={entrance} aria-labelledby="chapters-heading">
         <div className="mb-2 flex items-center justify-between gap-3">
           <h2 id="chapters-heading" className="font-display text-xl font-medium">
             Capítulos <span className="text-base font-normal text-ink-muted">({chapters.length})</span>
@@ -214,7 +225,7 @@ function LoadError({ error, retry }: { error: unknown; retry: () => void }) {
 
 function DetailsSkeleton() {
   return (
-    <div role="status" aria-label="Cargando manga" className="mt-6 flex flex-col gap-5">
+    <div role="status" aria-label="Cargando manga" className="appear-late mt-6 flex flex-col gap-5">
       <Skeleton className="h-11 w-full rounded-full sm:w-64" />
       <Skeleton className="h-24 w-full max-w-prose" />
     </div>
@@ -223,7 +234,7 @@ function DetailsSkeleton() {
 
 function MangaSkeleton() {
   return (
-    <div className="max-w-3xl pt-15">
+    <div className="appear-late max-w-3xl pt-15">
       <div className="flex items-end gap-4 sm:gap-8">
         <Skeleton className="aspect-[2/3] w-32 shrink-0 sm:w-48" />
         <div className="flex flex-1 flex-col gap-3 pb-1">

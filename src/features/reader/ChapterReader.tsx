@@ -290,7 +290,7 @@ const ReaderPage = memo(function ReaderPage({ index, total, url, referer, eager,
           onLoad={() => setStatus("loaded")}
           onError={() => setStatus("error")}
           // Until it loads, the page keeps a typical manga proportion so the strip does not jump.
-          className={cn("mx-auto block w-full", status === "loading" && "aspect-[2/3] animate-shimmer bg-white/5")}
+          className={cn("mx-auto block w-full", status === "loading" && "aspect-[2/3] bg-white/5")}
         />
       )}
     </div>

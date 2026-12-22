@@ -13,6 +13,9 @@ const NAV_ITEMS = [
   { href: "/settings", label: "Ajustes", Icon: Settings },
 ];
 
+/** Entrances that must not repeat when the page is shown again. See `globals.css`. */
+const PLAYED_ONCE = new Set(["rise", "fill", "screen-in"]);
+
 function isActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/" || pathname.startsWith("/manga");
   return pathname.startsWith(href);
@@ -27,7 +30,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     navigator.serviceWorker?.ready.then((registration) => registration.active?.postMessage("store-shells"));
   }, []);
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-7xl">
+    <div
+      className="mx-auto flex min-h-dvh w-full max-w-7xl"
+      onAnimationEnd={(event) => {
+        if (PLAYED_ONCE.has(event.animationName)) (event.target as HTMLElement).setAttribute("data-played", "");
+      }}
+    >
       <a
         href="#content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-accent focus:px-4 focus:py-2 focus:text-on-accent"
