@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  clearHistory,
   addRepository,
   emptyLibrary,
   findProgress,
@@ -177,10 +178,15 @@ describe("read chapters", () => {
 });
 
 describe("settings", () => {
+  it("reads the stored paper and the choice of showing titles", () => {
+    const stored = { ...emptyLibrary(), settings: { paper: "warm", hideUnreadTitles: false } };
+    expect(parseLibraryState(stored).settings).toMatchObject({ paper: "warm", hideUnreadTitles: false });
+  });
+
   it("updates only the given settings", () => {
     const state = updateSettings(emptyLibrary(), { theme: "dark" });
 
-    expect(state.settings).toEqual({ theme: "dark", showAdultSources: false, chaptersAhead: 3 });
+    expect(state.settings).toEqual({ theme: "dark", showAdultSources: false, chaptersAhead: 3, hideUnreadTitles: true, paper: "auto" });
   });
 });
 
@@ -206,15 +212,26 @@ describe("parseLibraryState", () => {
       version: 1,
       favorites: [{ ...onePiece, addedAt: 5 }, { title: "no ids" }, null, "text"],
       sources: [source, { ...source, key: "bad", engine: "not-an-engine" }, { ...source, key: "evil", baseUrl: "javascript:alert(1)" }],
-      settings: { theme: "neon", showAdultSources: "yes", chaptersAhead: 1000 },
+      settings: { theme: "neon", showAdultSources: "yes", chaptersAhead: 1000, hideUnreadTitles: "no", paper: "pink" },
     });
 
     expect(state.favorites).toHaveLength(1);
     expect(state.sources).toEqual([source]);
-    expect(state.settings).toEqual({ theme: "system", showAdultSources: false, chaptersAhead: 3 });
+    expect(state.settings).toEqual({ theme: "system", showAdultSources: false, chaptersAhead: 3, hideUnreadTitles: true, paper: "auto" });
   });
 
   it.each([null, "text", 42, [], { version: 2 }, {}])("rejects %j as not a Komorebi library", (input) => {
     expect(() => parseLibraryState(input)).toThrow(/not a Komorebi library/i);
+  });
+});
+
+describe("clearHistory", () => {
+  it("forgets what was read and keeps favorites and sources", () => {
+    const ref = { sourceKey: "s", mangaId: "m", title: "M", coverUrl: "", imageReferer: "" };
+    let state = toggleFavorite(emptyLibrary(), ref, 1);
+    const before = state;
+    state = saveProgress(state, { ...ref, chapterId: "1", chapterName: "1", page: 0, pageCount: 2 }, 2);
+    state = setChapterRead(state, ref, "1", true);
+    expect(clearHistory(state)).toEqual(before);
   });
 });

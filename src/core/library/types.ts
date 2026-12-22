@@ -50,10 +50,17 @@ export type ThemePreference = "system" | "light" | "dark";
 export const CHAPTERS_AHEAD_OPTIONS = [0, 1, 3, 5] as const;
 export type ChaptersAhead = (typeof CHAPTERS_AHEAD_OPTIONS)[number];
 
+/** Tone behind the pages of the reader. `auto` is white in the light theme and night in the dark one. */
+export const PAPERS = ["auto", "white", "warm", "night"] as const;
+export type Paper = (typeof PAPERS)[number];
+
 export interface Settings {
   theme: ThemePreference;
   chaptersAhead: ChaptersAhead;
   showAdultSources: boolean;
+  /** The title of a chapter often tells what happens in it. */
+  hideUnreadTitles: boolean;
+  paper: Paper;
 }
 
 export interface LibraryState {

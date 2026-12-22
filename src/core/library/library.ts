@@ -1,5 +1,5 @@
 import { isEngineId, type IncompatibleReason } from "../engines/types";
-import { CHAPTERS_AHEAD_OPTIONS } from "./types";
+import { CHAPTERS_AHEAD_OPTIONS, PAPERS } from "./types";
 import type {
   ChaptersAhead,
   Favorite,
@@ -32,7 +32,7 @@ export function emptyLibrary(): LibraryState {
     favorites: [],
     progress: [],
     readChapters: {},
-    settings: { theme: "system", showAdultSources: false, chaptersAhead: DEFAULT_CHAPTERS_AHEAD },
+    settings: { theme: "system", showAdultSources: false, chaptersAhead: DEFAULT_CHAPTERS_AHEAD, hideUnreadTitles: true, paper: "auto" },
   };
 }
 
@@ -122,6 +122,16 @@ export function removeProgress(state: LibraryState, ref: MangaRef): LibraryState
   const readChapters = { ...state.readChapters };
   delete readChapters[mangaKey(ref)];
   return { ...state, progress: state.progress.filter((entry) => !isSameManga(entry, ref)), readChapters };
+}
+
+/** Forgets everything that was read. Favorites, sources and settings stay. */
+export function clearHistory(state: LibraryState): LibraryState {
+  return { ...state, progress: [], readChapters: {} };
+}
+
+/** How many chapters of a manga were read. */
+export function countRead(state: LibraryState, ref: MangaRef): number {
+  return state.readChapters[mangaKey(ref)]?.length ?? 0;
 }
 
 // --- Read chapters ---
@@ -241,6 +251,8 @@ export function parseLibraryState(data: unknown): LibraryState {
       theme: THEMES.includes(settings.theme as ThemePreference) ? (settings.theme as ThemePreference) : "system",
       showAdultSources: settings.showAdultSources === true,
       chaptersAhead: CHAPTERS_AHEAD_OPTIONS.find((option) => option === settings.chaptersAhead) ?? DEFAULT_CHAPTERS_AHEAD,
+      hideUnreadTitles: settings.hideUnreadTitles !== false,
+      paper: PAPERS.find((option) => option === settings.paper) ?? "auto",
     },
   };
 }
