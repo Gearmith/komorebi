@@ -13,7 +13,7 @@ import { chapterLabel, formatChapterDate, keepLastWordsTogether, splitChapterNam
 import type { Chapter } from "@/core/engines/types";
 import type { LibraryManga, MangaRef } from "@/core/library/types";
 import { cn } from "@/lib/cn";
-import { mangaHref, readerHref } from "@/lib/routes";
+import { mangaHref, readerHref } from "@/core/navigation/routes";
 import { leaveReader } from "@/lib/view-motion";
 
 /** How far past the end the finger pulls to go on to the next chapter. */

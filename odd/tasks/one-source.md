@@ -15,8 +15,8 @@ Order: "Me gustaria que hagamos los 3 puntos y lo de MangaOni como unica fuente.
 
 - T1 (S1): MangaOni as the only source, with the migration of the stored library. Route: inline. Status: done. Commit: deb0da2. Risk: item 1 (keys of the stored library change).
 - T2 (S3): genre and status filters. Route: inline. Status: done. Evidence: 3 tests RED (no function), then GREEN. Risk: none.
-- T3 (S2): cloud copy. Route: inline. Status: pending.
-- T4 (S4): notices. Route: inline. Status: pending.
+- T3 (S2): cloud copy. Route: inline. Status: done, not yet run against the real project. Evidence: merge tests RED (no module), then GREEN. Risk: item 1 (joins and overwrites the stored library).
+- T4 (S4): notices. Route: inline. Status: done, not yet seen on an iPhone. Evidence: rule tests RED (no module), then GREEN. Risk: item 2 (a route outside the access gate, with its own secret).
 
 ## Log
 
@@ -24,3 +24,6 @@ Order: "Me gustaria que hagamos los 3 puntos y lo de MangaOni como unica fuente.
 - L2 (2026-12-23, decision): the fixed source keeps the id MangaOni has in the Keiyoushi index (`2202687009511923782`), so a library that installed it from the catalog needs no change of keys. One added by hand is moved to that id.
 - L3 (2026-12-23, evidence): `/directorio` of manga-oni.com takes `genero` (37 numeric values) and `estado` (1 in progress, 0 finished); a request with each answered different lists. Its search takes neither.
 - L4 (2026-12-23, evidence): with a library in the old format (MangaOni added by hand plus InManga) in Chrome at 393x852, One Piece kept its favorite, position (chapter 1201, page 4) and read chapter; the InManga entry offers "Buscar en MangaOni" and "Quitar de la biblioteca". Filters checked against the live site.
+- L5 (2026-12-23, decision): three-way join against the last agreed library, instead of last write wins. Without it a phone that was offline would erase what was read elsewhere, or bring back what was removed.
+- L6 (2026-12-23, decision): the job runs from pg_cron in Supabase, because Vercel Hobby allows one run a day. It also keeps the free project in use.
+- L7 (2026-12-23, evidence): production build against a throwaway Postgres 17 with PostgREST 12.2.3 and a fake push service. The schema runs twice without error and `anon` is refused. A stale revision gets 409. An empty second browser received favorites, position and theme. The job sent nothing on the first run, one notice when a chapter was new, nothing again after, and forgot the device that answered 410. Not tested: `cron.sql` (no pg_cron here), a real push service, a real iPhone.

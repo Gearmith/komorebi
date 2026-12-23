@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessToken, decideAccess, isValidAccessToken, passwordMatches, safeNextPath } from "./access";
+import { accessToken, decideAccess, isValidAccessToken, passwordMatches, safeNextPath, bearerMatches } from "./access";
 
 describe("access token", () => {
   it("is stable for a password and different between passwords", async () => {
@@ -122,5 +122,24 @@ describe("decideAccess", () => {
     expect(decideAccess({ ...base, pathname: "/login-data" })).toBe("login");
     expect(decideAccess({ ...base, pathname: "/api/access/extra" })).toBe("unauthorized");
     expect(decideAccess({ ...base, pathname: "/api/accessory" })).toBe("unauthorized");
+  });
+});
+
+describe("the scheduler", () => {
+  it("reaches only its own route without the cookie", () => {
+    const decide = (pathname: string) => decideAccess({ password: "p", onVercel: true, pathname, hasValidToken: false });
+    expect(decide("/api/cron/new-chapters")).toBe("allow");
+    expect(decide("/api/cron")).toBe("unauthorized");
+    expect(decide("/api/library")).toBe("unauthorized");
+    expect(decide("/api/push")).toBe("unauthorized");
+  });
+
+  it("proves itself with the secret, and nothing matches when there is none", async () => {
+    expect(await bearerMatches("Bearer secret", "secret")).toBe(true);
+    expect(await bearerMatches("Bearer other", "secret")).toBe(false);
+    expect(await bearerMatches("secret", "secret")).toBe(false);
+    expect(await bearerMatches(null, "secret")).toBe(false);
+    expect(await bearerMatches("Bearer undefined", undefined)).toBe(false);
+    expect(await bearerMatches("Bearer ", "")).toBe(false);
   });
 });

@@ -6,27 +6,33 @@ import type { LibraryState } from "@/core/library/types";
 import { STORAGE_KEY } from "@/lib/theme";
 
 /*
- * The library lives in the browser's localStorage: the app has no server
- * database, so one deployment serves its owner without any account system.
- * This module is the only place that reads or writes that storage.
+ * The library lives in the browser's localStorage, so the app opens and works
+ * without a connection. `lib/cloud-copy` keeps a copy in the database, when the
+ * deployment has one. This module is the only place that reads or writes the
+ * library on the device.
  */
 
 const EMPTY = emptyLibrary();
 const listeners = new Set<() => void>();
 let cache: LibraryState | null = null;
+/** Whether the storage holds the library in `cache`. */
+let stored = false;
 
 function read(): LibraryState {
   if (cache) return cache;
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    cache = stored ? parseLibraryState(JSON.parse(stored)) : EMPTY;
+    const text = window.localStorage.getItem(STORAGE_KEY);
+    cache = text ? parseLibraryState(JSON.parse(text)) : EMPTY;
+    stored = text !== null;
   } catch {
+    stored = false;
     cache = EMPTY;
   }
   return cache;
 }
 
-function subscribe(listener: () => void): () => void {
+/** Calls the listener after each change, from this tab or another. */
+export function subscribeLibrary(listener: () => void): () => void {
   const onStorage = (event: StorageEvent) => {
     if (event.key !== STORAGE_KEY) return;
     cache = null;
@@ -42,16 +48,22 @@ function subscribe(listener: () => void): () => void {
 
 /** Current library. Empty during server rendering and until hydration. */
 export function useLibrary(): LibraryState {
-  return useSyncExternalStore(subscribe, read, () => EMPTY);
+  return useSyncExternalStore(subscribeLibrary, read, () => EMPTY);
 }
 
 /** `false` during server rendering and hydration, when the library is not loaded yet. */
 export function useLibraryReady(): boolean {
   return useSyncExternalStore(
-    subscribe,
+    subscribeLibrary,
     () => true,
     () => false,
   );
+}
+
+/** `false` when the device has no library stored, or one that cannot be read. */
+export function isLibraryStored(): boolean {
+  read();
+  return stored;
 }
 
 /** Reads the library outside React, for event handlers. */
@@ -69,14 +81,14 @@ export function updateLibrary(change: (state: LibraryState) => LibraryState): bo
   const next = change(read());
   if (next === cache) return true;
   cache = next;
-  let persisted = true;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    stored = true;
   } catch {
-    persisted = false;
+    stored = false;
   }
   for (const listener of listeners) listener();
-  return persisted;
+  return stored;
 }
 
 export function replaceLibrary(state: LibraryState): boolean {

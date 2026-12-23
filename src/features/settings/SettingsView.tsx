@@ -13,6 +13,8 @@ import { CHAPTERS_AHEAD_OPTIONS, type LibraryState, type ThemePreference } from 
 import { PAPER_OPTIONS, paperAttributes, shownPaper } from "@/features/reader/paper";
 import { replaceLibrary, updateLibrary, useLibrary, useLibraryReady } from "@/features/library/store";
 import { apiGet } from "@/lib/api";
+import { useCopyStatus } from "@/lib/cloud-copy";
+import { readNoticesState, turnNoticesOff, turnNoticesOn, type NoticesState } from "@/lib/notices";
 import { deleteSavedChapters, useSavedChapters } from "@/lib/saved-chapters";
 import { clearDeviceCaches } from "@/lib/stored-responses";
 import { cn } from "@/lib/cn";
@@ -24,6 +26,13 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: "dark", label: "Oscuro" },
 ];
 
+const COPY_NOTES = {
+  unknown: "Tu biblioteca se guarda en este dispositivo.",
+  off: "Los favoritos y el progreso se guardan solo en este dispositivo. Expórtalos para tener una copia.",
+  saved: "Tu biblioteca está al día en la nube y en tus otros dispositivos.",
+  failed: "No se pudo actualizar la copia en la nube. Tu biblioteca sigue en este dispositivo y se vuelve a intentar sola.",
+};
+
 type Feedback = { tone: "positive" | "danger"; message: string };
 
 function summarize(state: LibraryState): string {
@@ -32,6 +41,8 @@ function summarize(state: LibraryState): string {
 
 export function SettingsView() {
   const library = useLibrary();
+  const copy = useCopyStatus();
+  const everywhere = copy.state === "off" ? "" : " También se borran de la copia y de tus otros dispositivos.";
   const fileInput = useRef<HTMLInputElement>(null);
   const [pendingImport, setPendingImport] = useState<LibraryState | null>(null);
   const [confirming, setConfirming] = useState<"history" | "library" | null>(null);
@@ -108,7 +119,9 @@ export function SettingsView() {
 
       <SavedChaptersGroup />
 
-      <Group title="Datos" note="Los favoritos y el progreso se guardan solo en este dispositivo. Expórtalos para tener una copia.">
+      <NoticesGroup />
+
+      <Group title="Datos" note={COPY_NOTES[copy.state]}>
         <RowButton onClick={exportLibrary}>Exportar biblioteca</RowButton>
         <RowButton onClick={() => fileInput.current?.click()}>Importar biblioteca</RowButton>
         <RowButton danger onClick={() => setConfirming("history")}>
@@ -138,7 +151,7 @@ export function SettingsView() {
           onConfirm={() => finish(clearHistory(library), "Historial borrado.")}
           onCancel={() => setConfirming(null)}
         >
-          Se olvidan los capítulos leídos y la página en que quedaste en {library.progress.length} mangas. Los favoritos se quedan. No se puede deshacer.
+          Se olvidan los capítulos leídos y la página en que quedaste en {library.progress.length} mangas. Los favoritos se quedan.{everywhere} No se puede deshacer.
         </Confirmation>
       )}
       {confirming === "library" && (
@@ -149,7 +162,7 @@ export function SettingsView() {
           onConfirm={() => finish(emptyLibrary(), "Biblioteca borrada.")}
           onCancel={() => setConfirming(null)}
         >
-          Se borran {summarize(library)} de este dispositivo. No se puede deshacer; exporta antes si quieres una copia.
+          Se borran {summarize(library)} de este dispositivo.{everywhere} No se puede deshacer; exporta antes si quieres una copia.
         </Confirmation>
       )}
       {feedback && (
@@ -225,6 +238,44 @@ function SavedChaptersGroup() {
           </Button>
         )}
       </div>
+    </Group>
+  );
+}
+
+const NOTICES_NOTES: Partial<Record<NoticesState, string>> = {
+  unsupported: "Para recibir avisos en el iPhone, agrega Komorebi a la pantalla de inicio y ábrela desde ahí.",
+  blocked: "Los avisos están bloqueados. Permítelos en los ajustes del sistema, en Notificaciones.",
+};
+
+/** Shown only when this deployment sends notices. */
+function NoticesGroup() {
+  const { data: state, mutate } = useSWR("notices", readNoticesState);
+  const [failed, setFailed] = useState(false);
+  const [changing, setChanging] = useState(false);
+  if (!state || state === "unavailable") return null;
+
+  const change = async (on: boolean) => {
+    setFailed(false);
+    setChanging(true);
+    try {
+      await mutate(on ? turnNoticesOn() : turnNoticesOff(), { revalidate: false });
+    } catch {
+      setFailed(true);
+    } finally {
+      setChanging(false);
+    }
+  };
+
+  const note = failed ? "No se pudo cambiar. Revisa tu conexión e inténtalo de nuevo." : NOTICES_NOTES[state];
+  return (
+    <Group title="Avisos" note={note}>
+      <Switch
+        label="Capítulos nuevos"
+        description="De los mangas de tu biblioteca, sin spoilers"
+        checked={state === "on"}
+        disabled={changing || state === "unsupported" || state === "blocked"}
+        onChange={(on) => void change(on)}
+      />
     </Group>
   );
 }

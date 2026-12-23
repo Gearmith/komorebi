@@ -1,4 +1,4 @@
-import type { MangaRef } from "@/core/library/types";
+import type { MangaRef } from "../library/types";
 
 export function mangaHref(ref: MangaRef): string {
   return `/manga?${new URLSearchParams({ s: ref.sourceKey, m: ref.mangaId })}`;

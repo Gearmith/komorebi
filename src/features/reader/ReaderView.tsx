@@ -13,7 +13,7 @@ import { findProgress, isChapterRead, isReadable, mangaKey } from "@/core/librar
 import type { LibraryManga, MangaRef } from "@/core/library/types";
 import { useLibrary, useLibraryReady } from "@/features/library/store";
 import { describeError, sourceUrl, type MangaResponse, type PagesResponse } from "@/lib/api";
-import { mangaHref } from "@/lib/routes";
+import { mangaHref } from "@/core/navigation/routes";
 import { loadPages, saveChapters } from "@/lib/saved-chapters";
 import { preloadApi, useStoredApi } from "@/lib/stored-responses";
 import { leaveReader } from "@/lib/view-motion";

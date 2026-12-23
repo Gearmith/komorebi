@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { MangaRef } from "@/core/library/types";
-import { readerHref } from "@/lib/routes";
+import { readerHref } from "@/core/navigation/routes";
 import { openReader } from "@/lib/view-motion";
 
 interface ReaderLinkProps extends Omit<ComponentProps<typeof Link>, "href" | "onNavigate"> {

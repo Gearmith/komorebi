@@ -16,7 +16,7 @@ A personal manga reader that remembers where each manga was left. Success is ope
 
 ## Operating Context
 
-Runs on Vercel alone, with no database: the library lives in the browser and can be exported. MangaOni is the only source, built in.
+Runs on Vercel. The library lives in the browser, works without a connection and can be exported; a Supabase database keeps a copy that every device shares. MangaOni is the only source, built in.
 
 ## Capabilities and Constraints
 

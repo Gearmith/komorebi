@@ -47,6 +47,25 @@ async function deleteOldCaches() {
   await Promise.all(old.map((name) => caches.delete(name)));
 }
 
+/** New chapters, found by the server. */
+self.addEventListener("push", (event) => {
+  const { title, body, url, tag } = event.data.json();
+  event.waitUntil(self.registration.showNotification(title, { body, tag, icon: "/icons/192.png", data: { url } }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(openPage(event.notification.data.url));
+});
+
+async function openPage(url) {
+  const [open] = await self.clients.matchAll({ type: "window" });
+  if (!open) return void (await self.clients.openWindow(url));
+  await open.focus();
+  // The app moves there by itself, without loading again.
+  open.postMessage({ type: "open", url });
+}
+
 async function page(event, path) {
   const stored = await caches.match(path, { cacheName: SHELLS, ignoreVary: true });
   const refresh = refreshShell(path).catch(() => undefined);

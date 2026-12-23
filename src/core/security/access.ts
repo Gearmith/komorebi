@@ -13,7 +13,9 @@ export const ACCESS_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 180;
 
 const TOKEN_LABEL = "komorebi-access-v1";
 const LOGIN_PATH = "/login";
-const PUBLIC_PATHS = new Set([LOGIN_PATH, "/api/access", "/manifest.webmanifest", "/icon.svg", "/apple-icon"]);
+/** Called by the scheduler, without the cookie. The route asks for its own secret. */
+const CRON_PATH = "/api/cron/new-chapters";
+const PUBLIC_PATHS = new Set([LOGIN_PATH, "/api/access", "/manifest.webmanifest", "/icon.svg", "/apple-icon", CRON_PATH]);
 
 async function hmacHex(key: string, message: string): Promise<string> {
   const encoder = new TextEncoder();
@@ -72,6 +74,12 @@ export function safeNextPath(next: string | null | undefined): string {
   // Removing a dot segment can leave "//host": "/.//host" is a path here but another site once returned.
   if (url.pathname.startsWith("//")) return "/";
   return url.pathname + url.search + url.hash;
+}
+
+/** Whether an `Authorization` header carries the secret. A missing or empty secret matches nothing. */
+export async function bearerMatches(header: string | null, secret: string | undefined): Promise<boolean> {
+  const token = /^Bearer (.+)$/.exec(header ?? "")?.[1];
+  return Boolean(secret && token && (await passwordMatches(token, secret)));
 }
 
 export type AccessDecision = "allow" | "login" | "unauthorized" | "setup-required";

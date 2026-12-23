@@ -10,7 +10,7 @@ import type { LibraryManga, MangaRef } from "@/core/library/types";
 import { getLibrary, updateLibrary, useLibrary } from "@/features/library/store";
 import { imageProxyUrl } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { readerHref } from "@/lib/routes";
+import { readerHref } from "@/core/navigation/routes";
 import { ChapterEnd } from "./ChapterEnd";
 import { ReaderControls } from "./ReaderControls";
 
