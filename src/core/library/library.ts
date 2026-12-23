@@ -1,14 +1,12 @@
-import { isEngineId, type IncompatibleReason } from "../engines/types";
+import { SOURCE } from "../source/source";
 import { CHAPTERS_AHEAD_OPTIONS, PAPERS } from "./types";
 import type {
   ChaptersAhead,
   Favorite,
-  InstalledSource,
   LibraryManga,
   LibraryState,
   MangaRef,
   Progress,
-  Repository,
   Settings,
   ThemePreference,
 } from "./types";
@@ -21,24 +19,25 @@ import type {
 
 const THEMES: ThemePreference[] = ["system", "light", "dark"];
 const DEFAULT_CHAPTERS_AHEAD: ChaptersAhead = 3;
-const INCOMPATIBLE_REASONS: IncompatibleReason[] = ["unsupported", "blocked", "unreachable"];
 
 export function emptyLibrary(): LibraryState {
   return {
     version: 1,
-    repositories: [],
-    sources: [],
-    incompatible: {},
     favorites: [],
     progress: [],
     readChapters: {},
-    settings: { theme: "system", showAdultSources: false, chaptersAhead: DEFAULT_CHAPTERS_AHEAD, hideUnreadTitles: true, paper: "auto" },
+    settings: { theme: "system", chaptersAhead: DEFAULT_CHAPTERS_AHEAD, hideUnreadTitles: true, paper: "auto" },
   };
 }
 
 /** Key that identifies a manga across sources. */
 export function mangaKey(ref: MangaRef): string {
   return `${ref.sourceKey}::${ref.mangaId}`;
+}
+
+/** Whether the app can still read this manga. */
+export function isReadable(ref: MangaRef): boolean {
+  return ref.sourceKey === SOURCE.key;
 }
 
 function isSameManga(a: MangaRef, b: MangaRef): boolean {
@@ -48,36 +47,6 @@ function isSameManga(a: MangaRef, b: MangaRef): boolean {
 function toLibraryManga(manga: LibraryManga): LibraryManga {
   const { sourceKey, mangaId, title, coverUrl, imageReferer } = manga;
   return { sourceKey, mangaId, title, coverUrl, imageReferer };
-}
-
-// --- Repositories ---
-
-export function addRepository(state: LibraryState, repository: Omit<Repository, "addedAt">, now: number): LibraryState {
-  if (state.repositories.some((existing) => existing.url === repository.url)) return state;
-  return { ...state, repositories: [...state.repositories, { ...repository, addedAt: now }] };
-}
-
-/** Removes a repository. Sources installed from it stay installed. */
-export function removeRepository(state: LibraryState, url: string): LibraryState {
-  return { ...state, repositories: state.repositories.filter((repository) => repository.url !== url) };
-}
-
-// --- Sources ---
-
-export function installSource(state: LibraryState, source: InstalledSource): LibraryState {
-  if (state.sources.some((existing) => existing.key === source.key)) return state;
-  const incompatible = { ...state.incompatible };
-  delete incompatible[source.key];
-  return { ...state, sources: [...state.sources, source], incompatible };
-}
-
-/** Removes a source. Favorites and progress read from it are kept. */
-export function uninstallSource(state: LibraryState, sourceKey: string): LibraryState {
-  return { ...state, sources: state.sources.filter((source) => source.key !== sourceKey) };
-}
-
-export function markIncompatible(state: LibraryState, sourceKey: string, reason: IncompatibleReason): LibraryState {
-  return { ...state, incompatible: { ...state.incompatible, [sourceKey]: reason } };
 }
 
 // --- Favorites ---
@@ -117,14 +86,19 @@ export function saveProgress(state: LibraryState, progress: Omit<Progress, "upda
   return { ...state, progress: [entry, ...state.progress.filter((existing) => !isSameManga(existing, progress))] };
 }
 
-/** Forgets a manga's reading position and its read chapters. */
-export function removeProgress(state: LibraryState, ref: MangaRef): LibraryState {
+/** Takes a manga out of the library: favorite, reading position and read chapters. */
+export function removeManga(state: LibraryState, ref: MangaRef): LibraryState {
   const readChapters = { ...state.readChapters };
   delete readChapters[mangaKey(ref)];
-  return { ...state, progress: state.progress.filter((entry) => !isSameManga(entry, ref)), readChapters };
+  return {
+    ...state,
+    favorites: state.favorites.filter((entry) => !isSameManga(entry, ref)),
+    progress: state.progress.filter((entry) => !isSameManga(entry, ref)),
+    readChapters,
+  };
 }
 
-/** Forgets everything that was read. Favorites, sources and settings stay. */
+/** Forgets everything that was read. Favorites and settings stay. */
 export function clearHistory(state: LibraryState): LibraryState {
   return { ...state, progress: [], readChapters: {} };
 }
@@ -179,10 +153,6 @@ function isObject(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isHttpUrl(value: unknown): value is string {
-  return typeof value === "string" && /^https?:\/\//i.test(value);
-}
-
 function isLibraryManga(value: unknown): value is Json & LibraryManga {
   return (
     isObject(value) &&
@@ -197,25 +167,6 @@ function isLibraryManga(value: unknown): value is Json & LibraryManga {
 function listOf<T>(value: unknown, parse: (item: unknown) => T | null): T[] {
   if (!Array.isArray(value)) return [];
   return value.map(parse).filter((item): item is T => item !== null);
-}
-
-function parseRepository(value: unknown): Repository | null {
-  if (!isObject(value) || !isHttpUrl(value.url) || typeof value.name !== "string") return null;
-  return { url: value.url, name: value.name, addedAt: Number(value.addedAt) || 0 };
-}
-
-function parseSource(value: unknown): InstalledSource | null {
-  if (!isObject(value) || typeof value.key !== "string" || typeof value.name !== "string") return null;
-  if (!isHttpUrl(value.baseUrl) || !isEngineId(value.engine)) return null;
-  return {
-    key: value.key,
-    name: value.name,
-    lang: typeof value.lang === "string" ? value.lang : "en",
-    baseUrl: value.baseUrl,
-    engine: value.engine,
-    iconUrl: isHttpUrl(value.iconUrl) ? value.iconUrl : "",
-    repositoryUrl: isHttpUrl(value.repositoryUrl) ? value.repositoryUrl : null,
-  };
 }
 
 function parseFavorite(value: unknown): Favorite | null {
@@ -243,6 +194,34 @@ function parseRecord<T>(value: unknown, parse: (item: unknown) => T | null): Rec
   return Object.fromEntries(entries);
 }
 
+/** Keys that MangaOni had in a library from when sources were installed one by one. */
+function oldSourceKeys(data: Json): Set<string> {
+  const isOld = (source: unknown): source is Json => isObject(source) && source.engine === "mangaoni" && source.key !== SOURCE.key;
+  return new Set(listOf(data.sources, (source) => (isOld(source) && typeof source.key === "string" ? source.key : null)));
+}
+
+/** Moves what was read from MangaOni under other keys to its fixed one. */
+function adoptSource(oldKeys: ReadonlySet<string>, state: LibraryState): LibraryState {
+  if (oldKeys.size === 0) return state;
+  const adopt = <T extends LibraryManga>(entry: T): T => (oldKeys.has(entry.sourceKey) ? { ...entry, sourceKey: SOURCE.key } : entry);
+
+  const favorites = new Map<string, Favorite>();
+  for (const favorite of state.favorites.map(adopt)) {
+    if (!favorites.has(mangaKey(favorite))) favorites.set(mangaKey(favorite), favorite);
+  }
+  const progress = new Map<string, Progress>();
+  for (const entry of state.progress.map(adopt).sort((a, b) => b.updatedAt - a.updatedAt)) {
+    if (!progress.has(mangaKey(entry))) progress.set(mangaKey(entry), entry);
+  }
+  const readChapters: LibraryState["readChapters"] = {};
+  for (const [key, ids] of Object.entries(state.readChapters)) {
+    const oldKey = [...oldKeys].find((candidate) => key.startsWith(`${candidate}::`));
+    const adopted = oldKey === undefined ? key : SOURCE.key + key.slice(oldKey.length);
+    readChapters[adopted] = [...new Set([...(readChapters[adopted] ?? []), ...ids])];
+  }
+  return { ...state, favorites: [...favorites.values()], progress: [...progress.values()], readChapters };
+}
+
 /**
  * Validates data read from storage or from an exported file. Malformed
  * entries are dropped; missing sections get their defaults.
@@ -252,13 +231,8 @@ function parseRecord<T>(value: unknown, parse: (item: unknown) => T | null): Rec
 export function parseLibraryState(data: unknown): LibraryState {
   if (!isObject(data) || data.version !== 1) throw new Error("The file is not a Komorebi library");
   const settings = isObject(data.settings) ? data.settings : {};
-  return {
+  return adoptSource(oldSourceKeys(data), {
     version: 1,
-    repositories: listOf(data.repositories, parseRepository),
-    sources: listOf(data.sources, parseSource),
-    incompatible: parseRecord(data.incompatible, (reason) =>
-      INCOMPATIBLE_REASONS.includes(reason as IncompatibleReason) ? (reason as IncompatibleReason) : null,
-    ),
     favorites: listOf(data.favorites, parseFavorite),
     progress: listOf(data.progress, parseProgress),
     readChapters: parseRecord(data.readChapters, (ids) =>
@@ -266,10 +240,9 @@ export function parseLibraryState(data: unknown): LibraryState {
     ),
     settings: {
       theme: THEMES.includes(settings.theme as ThemePreference) ? (settings.theme as ThemePreference) : "system",
-      showAdultSources: settings.showAdultSources === true,
       chaptersAhead: CHAPTERS_AHEAD_OPTIONS.find((option) => option === settings.chaptersAhead) ?? DEFAULT_CHAPTERS_AHEAD,
       hideUnreadTitles: settings.hideUnreadTitles !== false,
       paper: PAPERS.find((option) => option === settings.paper) ?? "auto",
     },
-  };
+  });
 }

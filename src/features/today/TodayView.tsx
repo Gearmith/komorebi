@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BookOpen, Puzzle, SlidersHorizontal } from "lucide-react";
+import { BookOpen, SlidersHorizontal } from "lucide-react";
 import { Cover } from "@/components/manga/Cover";
 import { ChapterTitle } from "@/components/manga/ChapterTitle";
 import { MangaCard, MangaRow, SectionHeading, Shelf } from "@/components/manga/MangaList";
@@ -12,7 +12,7 @@ import { buttonClasses } from "@/components/ui/Button";
 import { EmptyState, Skeleton } from "@/components/ui/Feedback";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { formatChapterDate, splitChapterName } from "@/core/chapters/name";
-import { isChapterRead, mangaKey } from "@/core/library/library";
+import { isChapterRead, isReadable, mangaKey } from "@/core/library/library";
 import { alsoReading, followedManga, newChapters, notStarted, type NewChapter, type SeriesDigests } from "@/core/library/series";
 import type { Favorite, Progress } from "@/core/library/types";
 import { useLibrary, useLibraryReady } from "@/features/library/store";
@@ -44,9 +44,8 @@ function Today() {
 
   // Most visits continue the last manga: have its chapter ready before the tap.
   const latest = library.progress[0];
-  const latestSource = library.sources.find((source) => source.key === latest?.sourceKey);
-  const pagesUrl = latest && latestSource ? sourceUrl("pages", latestSource, { chapter: latest.chapterId }) : null;
-  const mangaUrl = latest && latestSource ? sourceUrl("manga", latestSource, { id: latest.mangaId }) : null;
+  const pagesUrl = latest && isReadable(latest) ? sourceUrl("pages", { chapter: latest.chapterId }) : null;
+  const mangaUrl = latest && isReadable(latest) ? sourceUrl("manga", { id: latest.mangaId }) : null;
   useEffect(() => {
     if (pagesUrl) preloadApi(pagesUrl, loadPages);
     if (mangaUrl) preloadApi(mangaUrl, apiGetAndStore);
@@ -55,7 +54,7 @@ function Today() {
   const followed = JSON.stringify(followedManga(library).map(mangaKey).sort());
   useEffect(() => {
     const leaving = new AbortController();
-    const timer = setTimeout(() => void checkSeries(followedManga(library), library.sources, leaving.signal), CHECK_AFTER_MS);
+    const timer = setTimeout(() => void checkSeries(followedManga(library), leaving.signal), CHECK_AFTER_MS);
     return () => {
       clearTimeout(timer);
       leaving.abort();
@@ -93,7 +92,7 @@ function Today() {
       </header>
 
       <div className="mx-auto max-w-2xl px-5 pt-5">
-        {!latest && <Welcome hasSources={library.sources.length > 0} />}
+        {!latest && <Welcome />}
         {fresh.length > 0 && <NewChapters fresh={fresh} now={now} />}
         {reading.length > 0 && <AlsoReading entries={reading} />}
         {waiting.length > 0 && <NotStarted favorites={waiting} series={series} />}
@@ -102,8 +101,8 @@ function Today() {
   );
 }
 
-function Welcome({ hasSources }: { hasSources: boolean }) {
-  return hasSources ? (
+function Welcome() {
+  return (
     <EmptyState
       icon={<BookOpen className="size-10" strokeWidth={1.6} />}
       title="Todavía no lees nada"
@@ -114,18 +113,6 @@ function Welcome({ hasSources }: { hasSources: boolean }) {
       }
     >
       Lo que empieces a leer aparece aquí, en la página donde lo dejaste.
-    </EmptyState>
-  ) : (
-    <EmptyState
-      icon={<Puzzle className="size-10" strokeWidth={1.6} />}
-      title="Te damos la bienvenida a Komorebi"
-      action={
-        <Link href="/sources" className={buttonClasses("primary", "lg")}>
-          Agregar la primera fuente
-        </Link>
-      }
-    >
-      Agrega un repositorio y elige las fuentes que quieres leer.
     </EmptyState>
   );
 }

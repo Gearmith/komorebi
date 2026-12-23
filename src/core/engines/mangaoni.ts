@@ -148,8 +148,6 @@ function directoryUrl(source: SourceContext, kind: BrowseKind, page: number): st
 
 /** MangaOni engine. */
 export const mangaoniEngine: SourceEngine = {
-  id: "mangaoni",
-
   imageReferer: (source) => `${originOf(source.baseUrl)}/`,
 
   async browse(source, kind, page) {

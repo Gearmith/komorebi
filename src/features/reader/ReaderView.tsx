@@ -9,7 +9,7 @@ import { ClockStrip } from "@/components/shell/ClockStrip";
 import { Button, buttonClasses } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Feedback";
 import { chaptersToKeep } from "@/core/chapters/policy";
-import { findProgress, isChapterRead, mangaKey } from "@/core/library/library";
+import { findProgress, isChapterRead, isReadable, mangaKey } from "@/core/library/library";
 import type { LibraryManga, MangaRef } from "@/core/library/types";
 import { useLibrary, useLibraryReady } from "@/features/library/store";
 import { describeError, sourceUrl, type MangaResponse, type PagesResponse } from "@/lib/api";
@@ -31,17 +31,16 @@ export function ReaderView() {
   const ready = useLibraryReady();
   const mangaRef: MangaRef = { sourceKey: params.get("s") ?? "", mangaId: params.get("m") ?? "" };
   const chapterId = params.get("c") ?? "";
-  const source = library.sources.find((candidate) => candidate.key === mangaRef.sourceKey);
-  const canLoad = Boolean(source && mangaRef.mangaId && chapterId);
+  const canLoad = Boolean(isReadable(mangaRef) && mangaRef.mangaId && chapterId);
 
-  const manga = useStoredApi<MangaResponse>(canLoad && source ? sourceUrl("manga", source, { id: mangaRef.mangaId }) : null);
-  const pages = useSWR<PagesResponse>(canLoad && source ? sourceUrl("pages", source, { chapter: chapterId }) : null, loadPages, SWR_OPTIONS);
+  const manga = useStoredApi<MangaResponse>(canLoad ? sourceUrl("manga", { id: mangaRef.mangaId }) : null);
+  const pages = useSWR<PagesResponse>(canLoad ? sourceUrl("pages", { chapter: chapterId }) : null, loadPages, SWR_OPTIONS);
 
   const chapters = manga.data?.chapters ?? [];
   const chapterIndex = chapters.findIndex((chapter) => chapter.id === chapterId);
   // Chapters are listed newest first: the next one to read sits before the current one.
   const nextChapter = chapterIndex > 0 ? chapters[chapterIndex - 1] : null;
-  const nextPagesUrl = source && nextChapter ? sourceUrl("pages", source, { chapter: nextChapter.id }) : null;
+  const nextPagesUrl = canLoad && nextChapter ? sourceUrl("pages", { chapter: nextChapter.id }) : null;
   const pagesLoaded = Boolean(pages.data);
   useEffect(() => {
     // After this chapter, not along with it: its own pages come first.
@@ -49,11 +48,11 @@ export function ReaderView() {
   }, [pagesLoaded, nextPagesUrl]);
 
   // Keep this chapter and the next ones on the device, in reading order.
-  const toSave = source
+  const toSave = canLoad
     ? chaptersToKeep(chapters, chapterId, library.settings.chaptersAhead).map((id) => ({
         mangaKey: mangaKey(mangaRef),
         chapterId: id,
-        pagesUrl: sourceUrl("pages", source, { chapter: id }),
+        pagesUrl: sourceUrl("pages", { chapter: id }),
       }))
     : [];
   const saveRequest = pagesLoaded && toSave.length > 0 ? JSON.stringify(toSave) : null;
@@ -80,9 +79,9 @@ export function ReaderView() {
 
   if (!canLoad) {
     return (
-      <ReaderMessage backHref="/">
+      <ReaderMessage backHref={mangaRef.mangaId ? mangaHref(mangaRef) : "/"}>
         <Notice tone="danger" title="No se puede abrir este capítulo">
-          Su fuente ya no está instalada. Agrégala de nuevo desde Fuentes.
+          Es de un sitio que Komorebi ya no lee. Busca el manga por su nombre para seguir.
         </Notice>
       </ReaderMessage>
     );

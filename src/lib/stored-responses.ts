@@ -9,7 +9,7 @@ import { forgetSavedChapters } from "./saved-chapters";
  * seconds to answer; showing the previous answer meanwhile makes a manga the
  * reader has already opened appear at once, and offline too.
  */
-const CACHE_NAME = "komorebi-responses-v1";
+const CACHE_NAME = "komorebi-responses-v2";
 const MAX_RESPONSES = 80;
 const SWR_OPTIONS = { revalidateOnFocus: false, shouldRetryOnError: false };
 

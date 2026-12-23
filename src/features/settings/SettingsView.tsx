@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
-import { ChevronRight } from "lucide-react";
 import { SheetPage } from "@/components/shell/SheetPage";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Feedback";
@@ -29,7 +27,7 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
 type Feedback = { tone: "positive" | "danger"; message: string };
 
 function summarize(state: LibraryState): string {
-  return `${state.favorites.length} favoritos, ${state.progress.length} mangas en curso y ${state.sources.length} fuentes`;
+  return `${state.favorites.length} favoritos y ${state.progress.length} mangas en curso`;
 }
 
 export function SettingsView() {
@@ -82,8 +80,7 @@ export function SettingsView() {
     );
   };
 
-  const { hideUnreadTitles, showAdultSources } = library.settings;
-  const active = library.sources.length;
+  const { hideUnreadTitles } = library.settings;
   return (
     <SheetPage title="Ajustes" back="/">
       <Group title="Apariencia">
@@ -111,23 +108,7 @@ export function SettingsView() {
 
       <SavedChaptersGroup />
 
-      <Group title="Contenido">
-        <Link href="/sources" className="flex min-h-13.5 items-center text-[1.0625rem]">
-          <span className="flex-1">Fuentes</span>
-          <span className="text-[0.9375rem] text-ink-muted">
-            {active} {active === 1 ? "activa" : "activas"}
-          </span>
-          <ChevronRight aria-hidden className="ml-1.5 size-4.5 text-ink-muted" />
-        </Link>
-        <Switch
-          label="Mostrar fuentes +18"
-          description="Aparecen en el catálogo"
-          checked={showAdultSources}
-          onChange={(checked) => updateLibrary((state) => updateSettings(state, { showAdultSources: checked }))}
-        />
-      </Group>
-
-      <Group title="Datos" note="Los favoritos, el progreso y las fuentes se guardan solo en este dispositivo. Expórtalos para tener una copia.">
+      <Group title="Datos" note="Los favoritos y el progreso se guardan solo en este dispositivo. Expórtalos para tener una copia.">
         <RowButton onClick={exportLibrary}>Exportar biblioteca</RowButton>
         <RowButton onClick={() => fileInput.current?.click()}>Importar biblioteca</RowButton>
         <RowButton danger onClick={() => setConfirming("history")}>

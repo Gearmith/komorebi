@@ -9,8 +9,8 @@ import { apiGet, imageProxyUrl, type PagesResponse } from "./api";
  * live in Cache Storage, where the service worker finds them; the list of
  * what is saved lives in localStorage. `core/chapters/policy` decides what stays.
  */
-const CACHE_NAME = "komorebi-chapters-v1";
-const INDEX_KEY = "komorebi:chapters:v1";
+const CACHE_NAME = "komorebi-chapters-v2";
+const INDEX_KEY = "komorebi:chapters:v2";
 /** Few at a time, so the page being read is never delayed. */
 const PARALLEL_IMAGES = 3;
 

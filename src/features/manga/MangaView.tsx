@@ -2,8 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { ChevronLeft, ExternalLink, Puzzle } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ChevronLeft, ExternalLink, SearchX } from "lucide-react";
 import { Cover, CoverGlow } from "@/components/manga/Cover";
 import { FavoriteButton } from "@/components/manga/FavoriteButton";
 import { ReaderLink } from "@/components/manga/ReaderLink";
@@ -13,8 +13,10 @@ import { Button, buttonClasses } from "@/components/ui/Button";
 import { EmptyState, Notice, Skeleton } from "@/components/ui/Feedback";
 import { isBrowsingPage } from "@/core/navigation/trail";
 import { chapterLabel } from "@/core/chapters/name";
-import { countRead, findProgress, isFavorite, mangaKey, toggleFavorite } from "@/core/library/library";
-import type { InstalledSource, MangaRef } from "@/core/library/types";
+import { countRead, findProgress, isFavorite, isReadable, mangaKey, removeManga, toggleFavorite } from "@/core/library/library";
+import { followedManga } from "@/core/library/series";
+import type { MangaRef } from "@/core/library/types";
+import { SOURCE } from "@/core/source/source";
 import { updateLibrary, useLibrary, useLibraryReady } from "@/features/library/store";
 import { describeError, sourceUrl, type MangaResponse } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -28,36 +30,55 @@ const NOTICEABLE_WAIT_MS = 250;
 
 export function MangaView() {
   const params = useSearchParams();
-  const library = useLibrary();
   const ready = useLibraryReady();
   const ref: MangaRef = { sourceKey: params.get("s") ?? "", mangaId: params.get("m") ?? "" };
-  const source = library.sources.find((candidate) => candidate.key === ref.sourceKey);
 
   if (!ready) return <MangaSkeleton />;
-  if (!source || !ref.mangaId) {
+  if (!ref.mangaId || !isReadable(ref)) {
     return (
       <MangaFrame>
-      <EmptyState
-        icon={<Puzzle className="size-10" strokeWidth={1.6} />}
-        title="Fuente no instalada"
-        action={
-          <Link href="/sources" className={buttonClasses("primary")}>
-            Ir a Fuentes
-          </Link>
-        }
-      >
-        Este manga es de una fuente que ya no está instalada. Vuelve a agregarla para seguir leyendo.
-      </EmptyState>
+        <UnreadableManga mangaRef={ref} />
       </MangaFrame>
     );
   }
-  return <MangaDetails key={`${ref.sourceKey}:${ref.mangaId}`} source={source} mangaRef={ref} />;
+  return <MangaDetails key={ref.mangaId} mangaRef={ref} />;
 }
 
-function MangaDetails({ source, mangaRef }: { source: InstalledSource; mangaRef: MangaRef }) {
+/** A manga saved from a site the app no longer reads: find it again, or let it go. */
+function UnreadableManga({ mangaRef }: { mangaRef: MangaRef }) {
+  const library = useLibrary();
+  const router = useRouter();
+  const entry = followedManga(library).find((manga) => mangaKey(manga) === mangaKey(mangaRef));
+  const remove = () => {
+    updateLibrary((state) => removeManga(state, mangaRef));
+    router.replace("/library");
+  };
+  return (
+    <EmptyState
+      icon={<SearchX className="size-10" strokeWidth={1.6} />}
+      title={entry ? entry.title : "Manga no disponible"}
+      action={
+        <div className="flex flex-col items-center gap-2">
+          <Link href={entry ? `/discover?${new URLSearchParams({ q: entry.title })}` : "/discover"} className={buttonClasses("primary")}>
+            Buscar en {SOURCE.name}
+          </Link>
+          {entry && (
+            <Button variant="danger" onClick={remove}>
+              Quitar de la biblioteca
+            </Button>
+          )}
+        </div>
+      }
+    >
+      Es de un sitio que Komorebi ya no lee. {entry && "Al quitarlo se olvida también lo que leíste."}
+    </EmptyState>
+  );
+}
+
+function MangaDetails({ mangaRef }: { mangaRef: MangaRef }) {
   const library = useLibrary();
   const [expanded, setExpanded] = useState(false);
-  const { data, error, retry } = useStoredApi<MangaResponse>(sourceUrl("manga", source, { id: mangaRef.mangaId }));
+  const { data, error, retry } = useStoredApi<MangaResponse>(sourceUrl("manga", { id: mangaRef.mangaId }));
   const saved = useSavedChapters();
   // Details that were ready are simply there; only the ones waited for make an entrance.
   const [waited, setWaited] = useState(false);
@@ -76,7 +97,7 @@ function MangaDetails({ source, mangaRef }: { source: InstalledSource; mangaRef:
 
   // The main button opens this chapter: have its pages ready before the tap.
   const startChapterId = progress?.chapterId ?? data?.chapters.at(-1)?.id;
-  const startPagesUrl = data && startChapterId ? sourceUrl("pages", source, { chapter: startChapterId }) : null;
+  const startPagesUrl = data && startChapterId ? sourceUrl("pages", { chapter: startChapterId }) : null;
   useEffect(() => {
     if (startPagesUrl) preloadApi(startPagesUrl, loadPages);
   }, [startPagesUrl]);
@@ -144,7 +165,7 @@ function MangaDetails({ source, mangaRef }: { source: InstalledSource; mangaRef:
                   <p className="mt-3 text-ink-muted">{[...manga.genres.slice(0, 8), manga.status].filter(Boolean).join(", ")}</p>
                   <a href={manga.url} target="_blank" rel="noreferrer noopener" className="mt-1 flex min-h-11 items-center gap-2 font-semibold">
                     <ExternalLink aria-hidden className="size-4.5" />
-                    Abrir en {source.name}
+                    Abrir en {SOURCE.name}
                   </a>
                 </>
               )}
@@ -155,7 +176,7 @@ function MangaDetails({ source, mangaRef }: { source: InstalledSource; mangaRef:
           )}
 
           {chapters.length === 0 ? (
-            <Notice className="mx-5 mt-4">Esta fuente no tiene capítulos legibles de este manga en {source.lang}.</Notice>
+            <Notice className="mx-5 mt-4">{SOURCE.name} todavía no tiene capítulos de este manga.</Notice>
           ) : (
             <ChapterList
               chapters={chapters}

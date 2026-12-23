@@ -1,17 +1,3 @@
-export const ENGINE_IDS = ["mangadex", "inmanga", "mangaoni", "madara", "mangathemesia"] as const;
-
-/** Identifier of a native source engine. */
-export type EngineId = (typeof ENGINE_IDS)[number];
-
-export function isEngineId(value: unknown): value is EngineId {
-  return ENGINE_IDS.includes(value as EngineId);
-}
-
-/** Why a source cannot be read, when no engine works for it. */
-export type IncompatibleReason = "unsupported" | "blocked" | "unreachable";
-
-export type Compatibility = { engine: EngineId; reason: null } | { engine: null; reason: IncompatibleReason };
-
 /** What an engine needs to know about the source it is reading. */
 export interface SourceContext {
   baseUrl: string;
@@ -55,7 +41,6 @@ export interface Chapter {
  * context travels with each call. List methods return chapters newest first.
  */
 export interface SourceEngine {
-  readonly id: EngineId;
   /** Referer the image host expects for covers and pages. */
   imageReferer(source: SourceContext): string;
   browse(source: SourceContext, kind: BrowseKind, page: number): Promise<MangaList>;

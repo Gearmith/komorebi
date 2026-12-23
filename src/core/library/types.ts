@@ -1,25 +1,5 @@
-import type { EngineId, IncompatibleReason } from "../engines/types";
-
-export interface Repository {
-  url: string;
-  name: string;
-  addedAt: number;
-}
-
-/** A source the reader can use: it has an engine that reads it. */
-export interface InstalledSource {
-  /** Stable key: the repository source id, or a generated one for manual sources. */
-  key: string;
-  name: string;
-  lang: string;
-  baseUrl: string;
-  engine: EngineId;
-  iconUrl: string;
-  /** Repository the source came from; `null` for a manually added source. */
-  repositoryUrl: string | null;
-}
-
 export interface MangaRef {
+  /** The key of `SOURCE` for everything the app can read; entries of sources it no longer reads keep theirs. */
   sourceKey: string;
   mangaId: string;
 }
@@ -57,7 +37,6 @@ export type Paper = (typeof PAPERS)[number];
 export interface Settings {
   theme: ThemePreference;
   chaptersAhead: ChaptersAhead;
-  showAdultSources: boolean;
   /** The title of a chapter often tells what happens in it. */
   hideUnreadTitles: boolean;
   paper: Paper;
@@ -65,10 +44,6 @@ export interface Settings {
 
 export interface LibraryState {
   version: 1;
-  repositories: Repository[];
-  sources: InstalledSource[];
-  /** Sources that were checked and cannot be read, by source key. */
-  incompatible: Record<string, IncompatibleReason>;
   favorites: Favorite[];
   /** One entry per manga, most recently read first. */
   progress: Progress[];

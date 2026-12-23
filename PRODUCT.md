@@ -16,13 +16,13 @@ A personal manga reader that remembers where each manga was left. Success is ope
 
 ## Operating Context
 
-Runs on Vercel alone, with no database: the library lives in the browser and can be exported. MangaOni is the source in daily use.
+Runs on Vercel alone, with no database: the library lives in the browser and can be exported. MangaOni is the only source, built in.
 
 ## Capabilities and Constraints
 
 - Interface text is in neutral Spanish. Titles, genres and chapter names stay as the source writes them.
 - Titles of unread chapters stay hidden until the reader asks for them: they often tell the story.
-- Sources that block Vercel cannot be read.
+- A site that blocks Vercel cannot be read.
 - Chapters kept on the phone must never fill it: they have a size limit and are removed as the reading advances.
 
 ## Brand Commitments
