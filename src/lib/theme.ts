@@ -1,6 +1,8 @@
 import type { ThemePreference } from "@/core/library/types";
 
 export const STORAGE_KEY = "komorebi:library:v1";
+/** What the device and the copy in the cloud last agreed on. See `cloud-copy`. */
+export const COPY_KEY = "komorebi:copy:v1";
 
 /** Applies a theme preference to the document, resolving `system`. */
 export function applyTheme(preference: ThemePreference): void {

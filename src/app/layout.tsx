@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Background } from "@/components/shell/Background";
 import { Splash } from "@/components/shell/Splash";
 import { LAUNCH_BACKGROUND, LAUNCH_BOOT_SCRIPT, LAUNCH_SCREENS } from "@/core/brand/launch-screens";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         <Splash />
         {children}
+        <Background />
       </body>
     </html>
   );

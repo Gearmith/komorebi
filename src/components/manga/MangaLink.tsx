@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { LibraryManga } from "@/core/library/types";
 import { cn } from "@/lib/cn";
-import { mangaHref } from "@/lib/routes";
+import { mangaHref } from "@/core/navigation/routes";
 import { openManga } from "@/lib/view-motion";
 
 interface MangaLinkProps {

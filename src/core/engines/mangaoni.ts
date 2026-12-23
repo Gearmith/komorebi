@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import { GENRES, type BrowseFilter, type SeriesStatus } from "../source/filters";
 import { chapterNumber, cleanText, fromSiteId, imageUrl, originOf, toSiteId, trimBase } from "./html";
 import { getText } from "./http";
 import type { BrowseKind, Chapter, MangaDetail, MangaList, SourceContext, SourceEngine } from "./types";
@@ -132,10 +133,13 @@ export function mangaoniSearchUrl(source: SourceContext, text: string, page: num
   return `${originOf(source.baseUrl)}/buscar?${new URLSearchParams({ q: text, p: String(page) })}`;
 }
 
-function directoryUrl(source: SourceContext, kind: BrowseKind, page: number): string {
+const STATUS_IDS: Record<SeriesStatus, string> = { ongoing: "1", finished: "0" };
+
+export function mangaoniDirectoryUrl(source: SourceContext, kind: BrowseKind, page: number, { genre, status }: BrowseFilter = {}): string {
   const query = new URLSearchParams({
-    genero: "false",
-    estado: "false",
+    // `false` stands for any.
+    genero: GENRES.some(({ id }) => id === genre) ? genre! : "false",
+    estado: status ? STATUS_IDS[status] : "false",
     // `visitas` orders by readers; `id` by when the manga was added.
     filtro: kind === "popular" ? "visitas" : "id",
     tipo: "false",
@@ -148,12 +152,10 @@ function directoryUrl(source: SourceContext, kind: BrowseKind, page: number): st
 
 /** MangaOni engine. */
 export const mangaoniEngine: SourceEngine = {
-  id: "mangaoni",
-
   imageReferer: (source) => `${originOf(source.baseUrl)}/`,
 
-  async browse(source, kind, page) {
-    return parseMangaoniList(await getText(directoryUrl(source, kind, page)), source.baseUrl, page);
+  async browse(source, kind, page, filter) {
+    return parseMangaoniList(await getText(mangaoniDirectoryUrl(source, kind, page, filter)), source.baseUrl, page);
   },
 
   async search(source, text, page) {

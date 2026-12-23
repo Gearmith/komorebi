@@ -5,12 +5,6 @@ import { SourceError } from "./types";
 export const BROWSER_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-/**
- * Honest client name for APIs that reject a spoofed browser User-Agent
- * (MangaDex answers 403 to browser User-Agents sent by non-browsers).
- */
-export const APP_USER_AGENT = "Komorebi/1.0 (personal manga reader)";
-
 const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_REDIRECTS = 5;
 const CHALLENGE_MARKERS = /Just a moment\.\.\.|cf-chl-|challenge-platform|Attention Required! \| Cloudflare/;
@@ -128,21 +122,9 @@ async function fetchText(url: string, options: RequestOptions): Promise<string> 
   throw new SourceError("http", `${host} answered with status ${response.status}`, response.status);
 }
 
-/** Fetches and parses a JSON document. See {@link getText} for failures. */
-export async function getJson<T>(url: string, options: RequestOptions = {}): Promise<T> {
-  const text = await getText(url, { ...options, headers: { Accept: "application/json", ...options.headers } });
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    throw new SourceError("parse", `${new URL(url).host} returned an unexpected response`);
-  }
-}
-
 /** Headers an image host expects, derived from the source's referer. */
 export function imageRequestHeaders(referer: string | undefined): Record<string, string> {
   const headers: Record<string, string> = { Accept: "image/avif,image/webp,image/png,image/jpeg,image/gif,*/*;q=0.5" };
-  if (!referer) return headers;
-  headers.Referer = referer;
-  if (new URL(referer).hostname.endsWith("mangadex.org")) headers["User-Agent"] = APP_USER_AGENT;
+  if (referer) headers.Referer = referer;
   return headers;
 }

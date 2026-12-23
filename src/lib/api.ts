@@ -1,5 +1,4 @@
 import type { Chapter, MangaDetail, MangaList } from "@/core/engines/types";
-import type { InstalledSource } from "@/core/library/types";
 import { COVER_WIDTH } from "./cover-width";
 
 export type MangaListResponse = MangaList & { imageReferer: string };
@@ -57,21 +56,9 @@ function withParams(path: string, params: Params): string {
   return `${path}?${query}`;
 }
 
-/** Address of a source API route for an installed source. */
-export function sourceUrl(
-  action: "browse" | "search" | "manga" | "pages",
-  source: Pick<InstalledSource, "engine" | "baseUrl" | "lang">,
-  params: Params,
-): string {
-  return withParams(`/api/source/${action}`, { engine: source.engine, base: source.baseUrl, lang: source.lang, ...params });
-}
-
-export function detectUrl(source: { baseUrl: string; lang: string }): string {
-  return withParams("/api/source/detect", { base: source.baseUrl, lang: source.lang });
-}
-
-export function repositoryUrl(url: string): string {
-  return withParams("/api/repo", { url });
+/** Address of a source API route. */
+export function sourceUrl(action: "browse" | "search" | "manga" | "pages", params: Params): string {
+  return withParams(`/api/source/${action}`, params);
 }
 
 /** Address of an image through the proxy, which adds the Referer its host expects. */
@@ -92,11 +79,11 @@ export function fullCoverUrl(url: string, referer: string): string {
 const ERROR_MESSAGES: Record<string, string> = {
   offline: "Parece que no hay conexión. Revísala e inténtalo de nuevo.",
   unauthorized: "Tu sesión terminó. Vuelve a entrar.",
-  blocked: "Este sitio bloquea los lectores automáticos por ahora. Inténtalo más tarde o usa otra fuente.",
-  timeout: "La fuente tardó demasiado en responder. Inténtalo de nuevo.",
-  network: "No se pudo conectar con la fuente. Inténtalo de nuevo.",
-  http: "La fuente respondió con un error. Inténtalo más tarde.",
-  "not-found": "La fuente ya no tiene este contenido.",
+  blocked: "Este sitio bloquea los lectores automáticos por ahora. Inténtalo más tarde.",
+  timeout: "MangaOni tardó demasiado en responder. Inténtalo de nuevo.",
+  network: "No se pudo conectar con MangaOni. Inténtalo de nuevo.",
+  http: "MangaOni respondió con un error. Inténtalo más tarde.",
+  "not-found": "MangaOni ya no tiene este contenido.",
   parse: "La respuesta no tiene el formato esperado. Puede que el sitio haya cambiado.",
   "unsafe-url": "Esa dirección no se puede usar. Revisa que sea un sitio público con https://",
   "bad-request": "La dirección no es válida. Revísala e inténtalo de nuevo.",

@@ -1,36 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
   clearHistory,
-  addRepository,
   emptyLibrary,
   findProgress,
-  installSource,
   isChapterRead,
   isFavorite,
   mangaKey,
-  markIncompatible,
   parseLibraryState,
-  removeProgress,
-  removeRepository,
+  removeManga,
   saveProgress,
   setChapterRead,
   setChaptersRead,
   toggleFavorite,
-  uninstallSource,
   unreadBefore,
   updateSettings,
 } from "./library";
-import type { InstalledSource, LibraryManga } from "./types";
-
-const source: InstalledSource = {
-  key: "1889",
-  name: "InManga",
-  lang: "es",
-  baseUrl: "https://inmanga.com",
-  engine: "inmanga",
-  iconUrl: "",
-  repositoryUrl: "https://example.org/index.pb",
-};
+import { SOURCE } from "../source/source";
+import type { LibraryManga } from "./types";
 
 const onePiece: LibraryManga = {
   sourceKey: "1889",
@@ -41,58 +27,6 @@ const onePiece: LibraryManga = {
 };
 
 const naruto: LibraryManga = { ...onePiece, mangaId: "Naruto__guid", title: "Naruto" };
-
-describe("repositories", () => {
-  it("adds a repository once, ignoring a duplicate address", () => {
-    const repo = { url: "https://example.org/index.pb", name: "Keiyoushi" };
-
-    const once = addRepository(emptyLibrary(), repo, 100);
-    const twice = addRepository(once, { ...repo, name: "Renamed" }, 200);
-
-    expect(once.repositories).toEqual([{ ...repo, addedAt: 100 }]);
-    expect(twice.repositories).toEqual(once.repositories);
-  });
-
-  it("removes a repository and keeps the sources installed from it", () => {
-    let state = addRepository(emptyLibrary(), { url: "https://example.org/index.pb", name: "Keiyoushi" }, 100);
-    state = installSource(state, source);
-
-    state = removeRepository(state, "https://example.org/index.pb");
-
-    expect(state.repositories).toEqual([]);
-    expect(state.sources).toEqual([source]);
-  });
-});
-
-describe("sources", () => {
-  it("installs a source once and clears a previous incompatible mark", () => {
-    let state = markIncompatible(emptyLibrary(), "1889", "blocked");
-
-    state = installSource(state, source);
-    state = installSource(state, { ...source, name: "Duplicate" });
-
-    expect(state.sources).toEqual([source]);
-    expect(state.incompatible).toEqual({});
-  });
-
-  it("uninstalls a source and keeps the reader's favorites and progress", () => {
-    let state = installSource(emptyLibrary(), source);
-    state = toggleFavorite(state, onePiece, 1);
-    state = saveProgress(state, { ...onePiece, chapterId: "c1", chapterName: "Capítulo 1", page: 3, pageCount: 20 }, 2);
-
-    state = uninstallSource(state, "1889");
-
-    expect(state.sources).toEqual([]);
-    expect(state.favorites).toHaveLength(1);
-    expect(state.progress).toHaveLength(1);
-  });
-
-  it("remembers why a source cannot be read", () => {
-    const state = markIncompatible(emptyLibrary(), "42", "unsupported");
-
-    expect(state.incompatible).toEqual({ "42": "unsupported" });
-  });
-});
 
 describe("favorites", () => {
   it("toggles a manga in and out of favorites, newest first", () => {
@@ -151,14 +85,16 @@ describe("progress", () => {
     expect(findProgress(negative, onePiece)?.page).toBe(0);
   });
 
-  it("forgets the progress of a manga on request", () => {
-    let state = saveProgress(emptyLibrary(), { ...onePiece, chapterId: "c1", chapterName: "Capítulo 1", page: 4, pageCount: 20 }, 100);
+  it("takes a manga out of the library, and leaves the others", () => {
+    let state = toggleFavorite(toggleFavorite(emptyLibrary(), naruto, 1), onePiece, 2);
+    state = saveProgress(state, { ...onePiece, chapterId: "c1", chapterName: "Capítulo 1", page: 4, pageCount: 20 }, 100);
     state = setChapterRead(state, onePiece, "c0", true);
 
-    state = removeProgress(state, onePiece);
+    state = removeManga(state, onePiece);
 
     expect(findProgress(state, onePiece)).toBeNull();
     expect(isChapterRead(state, onePiece, "c0")).toBe(false);
+    expect(state.favorites.map((favorite) => favorite.title)).toEqual(["Naruto"]);
   });
 });
 
@@ -208,14 +144,13 @@ describe("settings", () => {
   it("updates only the given settings", () => {
     const state = updateSettings(emptyLibrary(), { theme: "dark" });
 
-    expect(state.settings).toEqual({ theme: "dark", showAdultSources: false, chaptersAhead: 3, hideUnreadTitles: true, paper: "auto" });
+    expect(state.settings).toEqual({ theme: "dark", chaptersAhead: 3, hideUnreadTitles: true, paper: "auto" });
   });
 });
 
 describe("parseLibraryState", () => {
   it("round-trips an exported library", () => {
-    let state = installSource(emptyLibrary(), source);
-    state = toggleFavorite(state, onePiece, 10);
+    let state = toggleFavorite(emptyLibrary(), onePiece, 10);
     state = saveProgress(state, { ...onePiece, chapterId: "c1", chapterName: "Capítulo 1", page: 4, pageCount: 20 }, 100);
     state = setChapterRead(state, onePiece, "c0", true);
 
@@ -233,13 +168,11 @@ describe("parseLibraryState", () => {
     const state = parseLibraryState({
       version: 1,
       favorites: [{ ...onePiece, addedAt: 5 }, { title: "no ids" }, null, "text"],
-      sources: [source, { ...source, key: "bad", engine: "not-an-engine" }, { ...source, key: "evil", baseUrl: "javascript:alert(1)" }],
-      settings: { theme: "neon", showAdultSources: "yes", chaptersAhead: 1000, hideUnreadTitles: "no", paper: "pink" },
+      settings: { theme: "neon", chaptersAhead: 1000, hideUnreadTitles: "no", paper: "pink" },
     });
 
     expect(state.favorites).toHaveLength(1);
-    expect(state.sources).toEqual([source]);
-    expect(state.settings).toEqual({ theme: "system", showAdultSources: false, chaptersAhead: 3, hideUnreadTitles: true, paper: "auto" });
+    expect(state.settings).toEqual({ theme: "system", chaptersAhead: 3, hideUnreadTitles: true, paper: "auto" });
   });
 
   it.each([null, "text", 42, [], { version: 2 }, {}])("rejects %j as not a Komorebi library", (input) => {
@@ -247,8 +180,42 @@ describe("parseLibraryState", () => {
   });
 });
 
+describe("a library from when sources were installed", () => {
+  const source = (key: string, engine: string) => ({ key, name: engine, lang: "es", baseUrl: "https://site.test", engine, iconUrl: "", repositoryUrl: null });
+  const at = (sourceKey: string, mangaId = "/manga/one-piece/"): LibraryManga => ({ ...onePiece, sourceKey, mangaId });
+  const position = (sourceKey: string, chapterId: string, updatedAt: number) => ({ ...at(sourceKey), chapterId, chapterName: chapterId, page: 1, pageCount: 9, updatedAt });
+  const manual = "manual:https://manga-oni.com|es";
+
+  it("keeps everything read from MangaOni installed from the catalog, and drops the list of sources", () => {
+    const stored = { version: 1, sources: [source(SOURCE.key, "mangaoni")], repositories: [], favorites: [{ ...at(SOURCE.key), addedAt: 1 }], progress: [position(SOURCE.key, "c2", 5)], readChapters: { [mangaKey(at(SOURCE.key))]: ["c1"] } };
+    const state = parseLibraryState(stored);
+
+    expect(state).toEqual({ ...emptyLibrary(), favorites: stored.favorites, progress: stored.progress, readChapters: stored.readChapters });
+  });
+
+  it("moves MangaOni added by hand to the fixed key, joining both when there were two", () => {
+    const state = parseLibraryState({
+      version: 1,
+      sources: [source(SOURCE.key, "mangaoni"), source(manual, "mangaoni")],
+      favorites: [{ ...at(manual), addedAt: 2 }, { ...at(SOURCE.key), addedAt: 1 }],
+      progress: [position(SOURCE.key, "c1", 5), position(manual, "c3", 9)],
+      readChapters: { [mangaKey(at(SOURCE.key))]: ["c1"], [mangaKey(at(manual))]: ["c1", "c2"] },
+    });
+
+    expect(state.favorites).toEqual([{ ...at(SOURCE.key), addedAt: 2 }]);
+    expect(state.progress).toEqual([position(SOURCE.key, "c3", 9)]);
+    expect(state.readChapters).toEqual({ [mangaKey(at(SOURCE.key))]: ["c1", "c2"] });
+  });
+
+  it("leaves what came from other sites as it was", () => {
+    const stored = { version: 1, sources: [source("1889", "inmanga"), source(manual, "mangaoni")], favorites: [{ ...onePiece, addedAt: 1 }], readChapters: { [mangaKey(onePiece)]: ["c1"] } };
+
+    expect(parseLibraryState(stored)).toMatchObject({ favorites: stored.favorites, readChapters: stored.readChapters });
+  });
+});
+
 describe("clearHistory", () => {
-  it("forgets what was read and keeps favorites and sources", () => {
+  it("forgets what was read and keeps favorites", () => {
     const ref = { sourceKey: "s", mangaId: "m", title: "M", coverUrl: "", imageReferer: "" };
     let state = toggleFavorite(emptyLibrary(), ref, 1);
     const before = state;

@@ -59,23 +59,3 @@ export function EmptyState({ icon, title, children, action }: EmptyStateProps) {
 export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden className={cn("animate-shimmer rounded-card bg-surface-muted", className)} />;
 }
-
-interface BadgeProps {
-  tone?: "neutral" | "accent" | "positive" | "danger";
-  children: ReactNode;
-}
-
-const BADGE_TONES = {
-  neutral: "bg-track/60 text-ink-muted",
-  accent: "bg-accent-soft text-accent-strong",
-  positive: "bg-positive-soft text-positive",
-  danger: "bg-danger-soft text-danger",
-};
-
-export function Badge({ tone = "neutral", children }: BadgeProps) {
-  return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", BADGE_TONES[tone])}>
-      {children}
-    </span>
-  );
-}

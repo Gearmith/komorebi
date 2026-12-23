@@ -44,28 +44,3 @@ export function Button({ variant, size, loading = false, icon, className, childr
     </button>
   );
 }
-
-interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** Accessible name; the button shows only an icon. */
-  label: string;
-}
-
-export function IconButton({ label, className, children, ...props }: IconButtonProps) {
-  return (
-    <button
-      type="button"
-      {...props}
-      aria-label={label}
-      title={label}
-      className={cn(
-        "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full",
-        "[-webkit-tap-highlight-color:transparent] transition-[color,background-color,transform] duration-200 ease-settle active:scale-90",
-        "disabled:cursor-not-allowed disabled:opacity-40",
-        "text-ink",
-        className,
-      )}
-    >
-      {children}
-    </button>
-  );
-}

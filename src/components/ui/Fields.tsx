@@ -124,10 +124,11 @@ interface SwitchProps {
   label: string;
   description?: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (checked: boolean) => void;
 }
 
-export function Switch({ label, description, checked, onChange }: SwitchProps) {
+export function Switch({ label, description, checked, disabled, onChange }: SwitchProps) {
   const id = useId();
   return (
     <div className="flex min-h-16 items-center justify-between gap-3 py-2">
@@ -144,12 +145,13 @@ export function Switch({ label, description, checked, onChange }: SwitchProps) {
       <button
         type="button"
         role="switch"
+        disabled={disabled}
         aria-checked={checked}
         aria-labelledby={`${id}-label`}
         aria-describedby={description ? `${id}-description` : undefined}
         onClick={() => onChange(!checked)}
         className={cn(
-          "relative h-8 w-13 shrink-0 cursor-pointer rounded-full transition-colors duration-200",
+          "relative h-8 w-13 shrink-0 cursor-pointer rounded-full transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-55",
           "before:absolute before:-inset-2 before:content-['']",
           checked ? "bg-(--switch)" : "bg-control-line",
         )}

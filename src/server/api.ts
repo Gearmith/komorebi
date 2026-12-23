@@ -1,6 +1,5 @@
-import { getEngine } from "@/core/engines/registry";
-import { isEngineId, SourceError, type SourceContext, type SourceEngine, type SourceErrorKind } from "@/core/engines/types";
-import { parsePublicHttpUrl, UnsafeUrlError } from "@/core/security/safe-url";
+import { SourceError, type SourceErrorKind } from "@/core/engines/types";
+import { UnsafeUrlError } from "@/core/security/safe-url";
 
 /** Error payload every API route returns: `{ error: { kind, message } }`. */
 export type ApiErrorKind = SourceErrorKind | "bad-request";
@@ -52,16 +51,4 @@ export function requiredParam(params: URLSearchParams, name: string): string {
 export function pageParam(params: URLSearchParams): number {
   const page = Number.parseInt(params.get("page") ?? "1", 10);
   return Number.isInteger(page) && page >= 1 && page <= 500 ? page : 1;
-}
-
-/** Reads the source context (`base`, `lang`) every source route receives. */
-export function sourceContext(params: URLSearchParams): SourceContext {
-  const baseUrl = parsePublicHttpUrl(requiredParam(params, "base")).href.replace(/\/+$/, "");
-  return { baseUrl, lang: params.get("lang")?.trim() || "en" };
-}
-
-export function engineParam(params: URLSearchParams): SourceEngine {
-  const engineId = requiredParam(params, "engine");
-  if (!isEngineId(engineId)) throw new BadRequestError(`Unknown engine "${engineId}"`);
-  return getEngine(engineId);
 }

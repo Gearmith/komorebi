@@ -10,7 +10,7 @@ import type { MangaRef } from "@/core/library/types";
 import { isBrowsingPage } from "@/core/navigation/trail";
 import { updateLibrary, useLibrary } from "@/features/library/store";
 import { cn } from "@/lib/cn";
-import { mangaHref, readerHref } from "@/lib/routes";
+import { mangaHref, readerHref } from "@/core/navigation/routes";
 import { leaveReader } from "@/lib/view-motion";
 import { PAPER_OPTIONS, paperAttributes, shownPaper } from "./paper";
 
