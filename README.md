@@ -30,7 +30,7 @@ To use it on an iPhone, open the deployed site in Safari and choose **Share → 
 
 ## What it reads
 
-MangaOni is the only source, built in: there is nothing to install. It answers requests from Vercel and carries the long series in full (checked 2026-12-17).
+MangaOni is the only source, built in: there is nothing to install. **Buscar** finds manga by name, or lists them by genre and status; the site does not combine both. It answers requests from Vercel and carries the long series in full (checked 2026-12-17).
 
 - **One site.** If it closes or blocks Vercel, there is nothing to read until another engine takes its place; see [Change the source](#change-the-source).
 - **Vercel Hobby quota.** Every cover and page goes through the image proxy and counts toward your data transfer.

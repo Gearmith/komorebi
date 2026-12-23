@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mangaoniSearchUrl, parseMangaoniChapters, parseMangaoniDetail, parseMangaoniList, parseMangaoniPages } from "./mangaoni";
+import { mangaoniDirectoryUrl, mangaoniSearchUrl, parseMangaoniChapters, parseMangaoniDetail, parseMangaoniList, parseMangaoniPages } from "./mangaoni";
 import { SourceError } from "./types";
 
 const BASE = "https://manga-oni.com";
@@ -83,6 +83,25 @@ describe("parseMangaoniList", () => {
 
   it("returns an empty list for a page without manga", () => {
     expect(parseMangaoniList("<div id='article-div'></div>", BASE, 1)).toEqual({ items: [], hasNextPage: false });
+  });
+});
+
+describe("mangaoniDirectoryUrl", () => {
+  const source = { baseUrl: BASE, lang: "es" };
+  const query = (...args: Parameters<typeof mangaoniDirectoryUrl>) => Object.fromEntries(new URL(mangaoniDirectoryUrl(...args)).searchParams);
+
+  it("lists everything without filters", () => {
+    expect(query(source, "popular", 2)).toMatchObject({ genero: "false", estado: "false", filtro: "visitas", p: "2" });
+    expect(query(source, "latest", 1)).toMatchObject({ genero: "false", estado: "false", filtro: "id", p: "1" });
+  });
+
+  it("filters by genre and by status, together or apart", () => {
+    expect(query(source, "popular", 1, { genre: "3", status: "finished" })).toMatchObject({ genero: "3", estado: "0" });
+    expect(query(source, "popular", 1, { status: "ongoing" })).toMatchObject({ genero: "false", estado: "1" });
+  });
+
+  it("ignores a genre the site does not have", () => {
+    expect(query(source, "popular", 1, { genre: "999" })).toMatchObject({ genero: "false" });
   });
 });
 

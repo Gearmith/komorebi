@@ -13,8 +13,8 @@ Order: "Me gustaria que hagamos los 3 puntos y lo de MangaOni como unica fuente.
 
 ## Tasks
 
-- T1 (S1): MangaOni as the only source, with the migration of the stored library. Route: inline. Status: in progress.
-- T2 (S3): genre and status filters. Route: inline. Status: pending.
+- T1 (S1): MangaOni as the only source, with the migration of the stored library. Route: inline. Status: done. Commit: deb0da2. Risk: item 1 (keys of the stored library change).
+- T2 (S3): genre and status filters. Route: inline. Status: done. Evidence: 3 tests RED (no function), then GREEN. Risk: none.
 - T3 (S2): cloud copy. Route: inline. Status: pending.
 - T4 (S4): notices. Route: inline. Status: pending.
 
@@ -23,3 +23,4 @@ Order: "Me gustaria que hagamos los 3 puntos y lo de MangaOni como unica fuente.
 - L1 (2026-12-23, user verbatim): "Siento que la app esta super completa, que sientes que le falta? Sabes que haria yo, en vez de manejar todas las fuentes manejaria solo MangaOni, y la pondria por defecto sin importar nada, al final es la unica que tiene lector y que se puede usar, de resto ninguna otra se puede." Then: "Le creamos entonces una base de datos en supabase? Dime que mas le pongo ahi. Me gustaria que hagamos los 3 puntos y lo de MangaOni como unica fuente." The three points: automatic copy, exploring by genre and status, notices of new chapters.
 - L2 (2026-12-23, decision): the fixed source keeps the id MangaOni has in the Keiyoushi index (`2202687009511923782`), so a library that installed it from the catalog needs no change of keys. One added by hand is moved to that id.
 - L3 (2026-12-23, evidence): `/directorio` of manga-oni.com takes `genero` (37 numeric values) and `estado` (1 in progress, 0 finished); a request with each answered different lists. Its search takes neither.
+- L4 (2026-12-23, evidence): with a library in the old format (MangaOni added by hand plus InManga) in Chrome at 393x852, One Piece kept its favorite, position (chapter 1201, page 4) and read chapter; the InManga entry offers "Buscar en MangaOni" and "Quitar de la biblioteca". Filters checked against the live site.

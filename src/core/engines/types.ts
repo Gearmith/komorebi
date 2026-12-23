@@ -1,3 +1,5 @@
+import type { BrowseFilter } from "../source/filters";
+
 /** What an engine needs to know about the source it is reading. */
 export interface SourceContext {
   baseUrl: string;
@@ -43,7 +45,7 @@ export interface Chapter {
 export interface SourceEngine {
   /** Referer the image host expects for covers and pages. */
   imageReferer(source: SourceContext): string;
-  browse(source: SourceContext, kind: BrowseKind, page: number): Promise<MangaList>;
+  browse(source: SourceContext, kind: BrowseKind, page: number, filter?: BrowseFilter): Promise<MangaList>;
   search(source: SourceContext, query: string, page: number): Promise<MangaList>;
   manga(source: SourceContext, mangaId: string): Promise<MangaDetail>;
   chapters(source: SourceContext, mangaId: string): Promise<Chapter[]>;

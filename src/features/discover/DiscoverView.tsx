@@ -8,10 +8,11 @@ import { MangaCard, MangaGrid, MangaGridSkeleton, MangaRow, SectionHeading, Shel
 import { SheetPage } from "@/components/shell/SheetPage";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, Notice } from "@/components/ui/Feedback";
-import { SearchField } from "@/components/ui/Fields";
+import { SearchField, SelectField } from "@/components/ui/Fields";
 import type { BrowseKind } from "@/core/engines/types";
 import { isFavorite } from "@/core/library/library";
 import type { LibraryManga } from "@/core/library/types";
+import { GENRES, parseFilter, type BrowseFilter } from "@/core/source/filters";
 import { SOURCE } from "@/core/source/source";
 import { useLibrary, useLibraryReady } from "@/features/library/store";
 import { describeError, sourceUrl, type MangaListResponse } from "@/lib/api";
@@ -39,7 +40,10 @@ export function DiscoverView() {
     );
   }
   const query = params.get("q") ?? "";
-  const allPopular = !query && params.get("kind") === "popular";
+  const filter = parseFilter(params);
+  const genre = GENRES.find(({ id }) => id === filter.genre);
+  const filtered = Boolean(filter.genre || filter.status);
+  const allPopular = !query && !filtered && params.get("kind") === "popular";
 
   const navigate = (changes: Record<string, string>) => {
     const next = new URLSearchParams(params);
@@ -55,7 +59,8 @@ export function DiscoverView() {
     const form = event.currentTarget;
     // Puts the phone keyboard away, which covers the results.
     (document.activeElement as HTMLElement | null)?.blur();
-    navigate({ q: String(new FormData(form).get("q") ?? "").trim() });
+    // The site searches by name in every genre.
+    navigate({ q: String(new FormData(form).get("q") ?? "").trim(), genre: "", status: "" });
   };
 
   return (
@@ -78,20 +83,38 @@ export function DiscoverView() {
         </button>
       </form>
 
-      {query || allPopular ? (
+      {!query && (
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <SelectField label="Género" hideLabel value={filter.genre ?? ""} onChange={(event) => navigate({ genre: event.target.value, kind: "" })}>
+            <option value="">Género</option>
+            {GENRES.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField label="Estado" hideLabel value={filter.status ?? ""} onChange={(event) => navigate({ status: event.target.value, kind: "" })}>
+            <option value="">Estado</option>
+            <option value="ongoing">En desarrollo</option>
+            <option value="finished">Completos</option>
+          </SelectField>
+        </div>
+      )}
+
+      {query || filtered || allPopular ? (
         <section aria-labelledby="results-heading" className="mt-5">
           <SectionHeading
             id="results-heading"
             action={
-              <Button size="sm" variant="ghost" className="-mr-4" onClick={() => navigate({ q: "", kind: "" })}>
-                {query ? "Borrar" : "Ver menos"}
+              <Button size="sm" variant="ghost" className="-mr-4" onClick={() => navigate({ q: "", kind: "", genre: "", status: "" })}>
+                {query ? "Borrar" : filtered ? "Quitar filtros" : "Ver menos"}
               </Button>
             }
           >
-            {query ? "Resultados" : "Populares"}
+            {query ? "Resultados" : (genre?.name ?? "Populares")}
           </SectionHeading>
           <div className="mt-2">
-            <SourceResults key={query} query={query} kind="popular" layout={query ? "rows" : "grid"} />
+            <SourceResults key={JSON.stringify([query, filter])} query={query} filter={filter} kind="popular" layout={query ? "rows" : "grid"} />
           </div>
         </section>
       ) : (
@@ -146,14 +169,15 @@ function Popular({ onShowAll }: { onShowAll: () => void }) {
 
 interface SourceResultsProps {
   query: string;
+  filter?: BrowseFilter;
   kind: BrowseKind;
   layout: "rows" | "grid";
 }
 
-function SourceResults({ query, kind, layout }: SourceResultsProps) {
+function SourceResults({ query, filter, kind, layout }: SourceResultsProps) {
   const library = useLibrary();
   const pageUrl = (page: number) =>
-    query ? sourceUrl("search", { q: query, page }) : sourceUrl("browse", { kind, page });
+    query ? sourceUrl("search", { q: query, page }) : sourceUrl("browse", { kind, page, ...filter });
   const stored = useStoredAnswer<MangaListResponse>(pageUrl(1));
   const { data, error, isLoading, isValidating, size, setSize, mutate } = useSWRInfinite<MangaListResponse>(
     (index, previous: MangaListResponse | null) => {
@@ -183,7 +207,7 @@ function SourceResults({ query, kind, layout }: SourceResultsProps) {
   if (items.length === 0) {
     return (
       <EmptyState icon={<SearchX className="size-10" strokeWidth={1.6} />} title="Sin resultados">
-        {query ? "Prueba con otro título o revisa cómo está escrito." : `${SOURCE.name} no devolvió mangas.`}
+        {query ? "Prueba con otro título o revisa cómo está escrito." : filter ? "No hay mangas con estos filtros." : `${SOURCE.name} no devolvió mangas.`}
       </EmptyState>
     );
   }
