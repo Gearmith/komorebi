@@ -30,8 +30,12 @@ export function listSubscriptions(): Promise<StoredSubscription[]> {
   return query<StoredSubscription[]>("push_subscriptions?select=endpoint,p256dh,auth");
 }
 
-/** Sends the notices to each device. Devices that are gone are forgotten. @returns how many notices were accepted. */
-export async function sendNotices(subscriptions: StoredSubscription[], notices: Notice[]): Promise<number> {
+/**
+ * Sends the notices to each device. Devices that are gone are forgotten.
+ *
+ * @returns how many were accepted, and the notices that failed on some device and reached none.
+ */
+export async function sendNotices(subscriptions: StoredSubscription[], notices: Notice[]): Promise<{ sent: number; missed: Notice[] }> {
   const vapidDetails = {
     // The push services want a way to reach the sender: the address of this deployment.
     subject: `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "komorebi.example"}`,
@@ -39,19 +43,26 @@ export async function sendNotices(subscriptions: StoredSubscription[], notices: 
     privateKey: process.env.VAPID_PRIVATE_KEY!,
   };
   let sent = 0;
+  const reached = new Set<Notice>();
+  const failed = new Set<Notice>();
   await Promise.all(
     subscriptions.map(async ({ endpoint, p256dh, auth }) => {
       for (const notice of notices) {
         try {
           await sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify(notice), { vapidDetails, TTL: KEEP_SECONDS, timeout: 10_000 });
           sent++;
+          reached.add(notice);
         } catch (error) {
           const status = error instanceof WebPushError ? error.statusCode : 0;
-          if (GONE.has(status)) return deleteSubscription(endpoint);
+          if (GONE.has(status)) {
+            // If it cannot be forgotten now, the next notice tries again.
+            return deleteSubscription(endpoint).catch((failure: unknown) => console.error(String(failure)));
+          }
+          failed.add(notice);
           console.error(`A notice was not sent to ${new URL(endpoint).host}: ${status || String(error)}`);
         }
       }
     }),
   );
-  return sent;
+  return { sent, missed: [...failed].filter((notice) => !reached.has(notice)) };
 }

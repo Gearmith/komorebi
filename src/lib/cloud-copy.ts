@@ -2,31 +2,24 @@
 
 import { useSyncExternalStore } from "react";
 import { parseLibraryState } from "@/core/library/library";
-import { mergeLibraries, sameLibrary } from "@/core/library/merge";
+import { joinCopy, type Agreed, type CopyAnswer, type CopyVersion } from "@/core/library/join";
 import type { LibraryState } from "@/core/library/types";
-import { getLibrary, isLibraryStored, replaceLibrary, subscribeLibrary } from "@/features/library/store";
+import { getFreshLibrary, replaceLibrary, subscribeLibrary } from "@/features/library/store";
+import { COPY_KEY } from "@/lib/theme";
 
 /*
  * Keeps the library of this device and its copy in the cloud the same. The
  * device always works on its own library; this joins both when the app opens,
- * a while after a change and when the app is left.
+ * a while after a change and when the app is left. The rules are in
+ * `core/library/join`.
  */
-const AGREED_KEY = "komorebi:copy:v1";
 /** Each page read is a change: they travel together. */
 const AFTER_CHANGE_MS = 45_000;
-/** Each time another device writes first, the join starts again. */
-const MAX_ATTEMPTS = 4;
 
 /** `off` when the deployment has no database. */
 export type CopyStatus = { state: "unknown" | "off" | "failed" } | { state: "saved"; at: number };
 
-/** What the device and the copy had the last time they agreed. */
-interface Agreed {
-  revision: number;
-  library: LibraryState;
-}
-
-type CopyAnswer = { enabled: false } | { enabled: true; unchanged: true; revision: number } | { enabled: true; unchanged?: undefined; state: unknown; revision: number };
+type Answer = { enabled: false } | { enabled: true; unchanged: true } | { enabled: true; unchanged?: undefined; state: unknown; epoch: string | null; revision: number };
 
 const UNKNOWN: CopyStatus = { state: "unknown" };
 const listeners = new Set<() => void>();
@@ -49,11 +42,17 @@ export function useCopyStatus(): CopyStatus {
 }
 
 function readAgreed(): Agreed | null {
-  // A device that lost its library did not remove what was in it.
-  if (!isLibraryStored()) return null;
+  // First: a device that finds its library gone forgets the agreement too.
+  getFreshLibrary();
   try {
-    const stored = JSON.parse(window.localStorage.getItem(AGREED_KEY) ?? "") as Agreed;
-    return { revision: Number(stored.revision) || 0, library: parseLibraryState(stored.library) };
+    const stored = JSON.parse(window.localStorage.getItem(COPY_KEY) ?? "") as Partial<Agreed>;
+    if (typeof stored.epoch !== "string" || typeof stored.revision !== "number") return null;
+    return {
+      epoch: stored.epoch,
+      revision: stored.revision,
+      library: parseLibraryState(stored.library),
+      ...(stored.sent && { sent: parseLibraryState(stored.sent) }),
+    };
   } catch {
     return null;
   }
@@ -61,42 +60,45 @@ function readAgreed(): Agreed | null {
 
 function writeAgreed(agreed: Agreed): void {
   try {
-    window.localStorage.setItem(AGREED_KEY, JSON.stringify(agreed));
+    window.localStorage.setItem(COPY_KEY, JSON.stringify(agreed));
   } catch {
-    // Storage full: the older agreement stays, and the next join takes longer.
+    // Storage full. An old agreement would undo later changes; with none, both sides are joined whole.
+    window.localStorage.removeItem(COPY_KEY);
   }
 }
 
-/** Joins both libraries. */
+class NoDatabase extends Error {}
+
+async function fetchCopy(known: CopyVersion | null): Promise<CopyAnswer> {
+  const query = known ? `?${new URLSearchParams({ epoch: known.epoch, revision: String(known.revision) })}` : "";
+  const response = await fetch(`/api/library${query}`);
+  if (!response.ok) throw new Error(`The copy answered ${response.status}`);
+  const answer = (await response.json()) as Answer;
+  if (!answer.enabled) throw new NoDatabase();
+  if (answer.unchanged) return { unchanged: true };
+  const { epoch, revision, state } = answer;
+  return epoch === null ? { unchanged: false, version: null, library: null } : { unchanged: false, version: { epoch, revision }, library: parseLibraryState(state) };
+}
+
+async function putCopy(state: LibraryState, seen: CopyVersion | null): Promise<CopyVersion | null> {
+  const response = await fetch("/api/library", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ state, epoch: seen?.epoch ?? null, revision: seen?.revision ?? 0 }),
+  });
+  if (response.status === 409) return null;
+  if (!response.ok) throw new Error(`The copy answered ${response.status}`);
+  return (await response.json()) as CopyVersion;
+}
+
 async function join(): Promise<void> {
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const agreed = readAgreed();
-    const response = await fetch(`/api/library?revision=${agreed?.revision ?? 0}`);
-    if (!response.ok) throw new Error(`The copy answered ${response.status}`);
-    const answer = (await response.json()) as CopyAnswer;
-    if (!answer.enabled) return setStatus({ state: "off" });
-
-    const remote = answer.unchanged ? agreed!.library : answer.state ? parseLibraryState(answer.state) : null;
-    const local = getLibrary();
-    const merged = remote ? mergeLibraries(agreed?.library ?? null, local, remote) : local;
-    // The library first: an agreement with more than the library has would read as things removed here.
-    if (!sameLibrary(merged, local) && !replaceLibrary(merged)) throw new Error("The device did not store the library");
-
-    let { revision } = answer;
-    if (!remote || !sameLibrary(merged, remote)) {
-      const written = await fetch("/api/library", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ state: merged, revision }),
-      });
-      if (written.status === 409) continue;
-      if (!written.ok) throw new Error(`The copy answered ${written.status}`);
-      ({ revision } = (await written.json()) as { revision: number });
-    }
-    if (revision !== agreed?.revision && isLibraryStored()) writeAgreed({ revision, library: merged });
-    return setStatus({ state: "saved", at: Date.now() });
+  try {
+    await joinCopy({ readAgreed, writeAgreed, getLibrary: getFreshLibrary, replaceLibrary, fetchCopy, putCopy });
+    setStatus({ state: "saved", at: Date.now() });
+  } catch (error) {
+    if (!(error instanceof NoDatabase)) throw error;
+    setStatus({ state: "off" });
   }
-  throw new Error("Other devices kept writing first");
 }
 
 let joining: Promise<void> | null = null;

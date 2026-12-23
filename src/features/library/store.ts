@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { emptyLibrary, parseLibraryState } from "@/core/library/library";
 import type { LibraryState } from "@/core/library/types";
-import { STORAGE_KEY } from "@/lib/theme";
+import { COPY_KEY, STORAGE_KEY } from "@/lib/theme";
 
 /*
  * The library lives in the browser's localStorage, so the app opens and works
@@ -17,6 +17,7 @@ const listeners = new Set<() => void>();
 let cache: LibraryState | null = null;
 /** Whether the storage holds the library in `cache`. */
 let stored = false;
+let storedText: string | null = null;
 
 function read(): LibraryState {
   if (cache) return cache;
@@ -24,11 +25,22 @@ function read(): LibraryState {
     const text = window.localStorage.getItem(STORAGE_KEY);
     cache = text ? parseLibraryState(JSON.parse(text)) : EMPTY;
     stored = text !== null;
+    storedText = text;
   } catch {
     stored = false;
     cache = EMPTY;
   }
+  if (!stored) forgetAgreement();
   return cache;
+}
+
+/** A device that lost its library did not remove what was in it: the copy brings it back. */
+function forgetAgreement(): void {
+  try {
+    window.localStorage.removeItem(COPY_KEY);
+  } catch {
+    // Without storage there is no agreement either.
+  }
 }
 
 /** Calls the listener after each change, from this tab or another. */
@@ -60,10 +72,17 @@ export function useLibraryReady(): boolean {
   );
 }
 
-/** `false` when the device has no library stored, or one that cannot be read. */
-export function isLibraryStored(): boolean {
-  read();
-  return stored;
+/** The library as stored now. A tab that was asleep may have missed what another one wrote. */
+export function getFreshLibrary(): LibraryState {
+  if (stored) {
+    const text = window.localStorage.getItem(STORAGE_KEY);
+    if (text !== null && text !== storedText) {
+      cache = null;
+      read();
+      for (const listener of listeners) listener();
+    }
+  }
+  return read();
 }
 
 /** Reads the library outside React, for event handlers. */
@@ -82,8 +101,10 @@ export function updateLibrary(change: (state: LibraryState) => LibraryState): bo
   if (next === cache) return true;
   cache = next;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    const text = JSON.stringify(next);
+    window.localStorage.setItem(STORAGE_KEY, text);
     stored = true;
+    storedText = text;
   } catch {
     stored = false;
   }

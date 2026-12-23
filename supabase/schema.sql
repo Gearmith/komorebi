@@ -1,4 +1,5 @@
--- Tables of Komorebi. Run once in the SQL editor of the Supabase project.
+-- Tables of Komorebi. Run it in the SQL editor of the Supabase project; running
+-- it again changes nothing.
 -- Only the server reads and writes them, with the secret key: row level
 -- security is on with no policies, so every other key gets nothing.
 
@@ -10,6 +11,10 @@ create table if not exists public.library (
   revision bigint not null,
   updated_at timestamptz not null default now()
 );
+
+-- Changes when the row is made again from nothing, so a device does not take what
+-- an emptied copy lacks for something removed.
+alter table public.library add column if not exists epoch uuid not null default gen_random_uuid();
 
 -- Devices that asked for notices.
 create table if not exists public.push_subscriptions (

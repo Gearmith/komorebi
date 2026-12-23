@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyLibrary, setChapterRead, toggleFavorite } from "../library/library";
 import { SOURCE } from "../source/source";
-import { buildNotices, findNews, nextToCheck } from "./new-chapters";
+import { buildNotices, findNews, nextToCheck, unannounced } from "./new-chapters";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = 1_800_000_000_000;
@@ -53,5 +53,16 @@ describe("buildNotices", () => {
       { title: "4 mangas con capítulos nuevos", body: "Manga a, Manga b, Manga c y 1 más", url: "/", tag: "new-chapters" },
     ]);
     expect(buildNotices([])).toEqual([]);
+  });
+});
+
+describe("unannounced", () => {
+  const news = ["a", "b", "c", "d"].map((id) => ({ manga: manga(id), chapter: chapters(5)[0], count: 1 }));
+
+  it("finds the manga of the notices that reached nobody", () => {
+    const [first, second] = [news.slice(0, 2), buildNotices(news.slice(0, 2))[1]];
+    expect([...unannounced(first, [second])]).toEqual([`${SOURCE.key}::b`]);
+    expect(unannounced(first, []).size).toBe(0);
+    expect(unannounced(news, buildNotices(news)).size).toBe(4);
   });
 });

@@ -1,43 +1,42 @@
+import type { CopyVersion } from "@/core/library/join";
 import { parseLibraryState } from "@/core/library/library";
 import type { LibraryState } from "@/core/library/types";
 import { DatabaseError, query } from "./supabase";
 
-/** The library in the database. Revision 0 means there is none yet. */
-export interface LibraryCopy {
-  state: LibraryState | null;
-  revision: number;
+export interface LibraryCopy extends CopyVersion {
+  state: LibraryState;
 }
 
-export async function readLibraryCopy(): Promise<LibraryCopy> {
-  const [row] = await query<{ state: unknown; revision: number }[]>("library?id=eq.owner&select=state,revision");
-  return row ? { state: parseLibraryState(row.state), revision: row.revision } : { state: null, revision: 0 };
+export async function readLibraryCopy(): Promise<LibraryCopy | null> {
+  const [row] = await query<(CopyVersion & { state: unknown })[]>("library?id=eq.owner&select=state,epoch,revision");
+  return row ? { ...row, state: parseLibraryState(row.state) } : null;
 }
 
-export async function readLibraryRevision(): Promise<number> {
-  const [row] = await query<{ revision: number }[]>("library?id=eq.owner&select=revision");
-  return row?.revision ?? 0;
+export async function isCurrent({ epoch, revision }: CopyVersion): Promise<boolean> {
+  return (await query<unknown[]>(`library?id=eq.owner&epoch=eq.${epoch}&revision=eq.${revision}&select=revision`)).length > 0;
 }
 
 /**
- * Replaces the copy, only when it is still at the revision the device saw.
+ * Replaces the copy, only when it is still the one the device saw.
  *
- * @returns the new revision, or `null` when another device wrote first.
+ * @param seen `null` when there was no copy yet.
+ * @returns the new version, or `null` when another device wrote first.
  */
-export async function writeLibraryCopy(state: LibraryState, seen: number): Promise<number | null> {
-  const revision = seen + 1;
-  if (seen === 0) {
+export async function writeLibraryCopy(state: LibraryState, seen: CopyVersion | null): Promise<CopyVersion | null> {
+  const prefer = "return=representation";
+  if (!seen) {
     try {
-      await query("library", { method: "POST", body: { state, revision } });
-      return revision;
+      const [row] = await query<CopyVersion[]>("library?select=epoch,revision", { method: "POST", body: { state, revision: 1 }, prefer });
+      return row;
     } catch (error) {
       if (error instanceof DatabaseError && error.status === 409) return null;
       throw error;
     }
   }
-  const updated = await query<unknown[]>(`library?id=eq.owner&revision=eq.${seen}&select=revision`, {
+  const [row] = await query<CopyVersion[]>(`library?id=eq.owner&epoch=eq.${seen.epoch}&revision=eq.${seen.revision}&select=epoch,revision`, {
     method: "PATCH",
-    body: { state, revision, updated_at: new Date().toISOString() },
-    prefer: "return=representation",
+    body: { state, revision: seen.revision + 1, updated_at: new Date().toISOString() },
+    prefer,
   });
-  return updated.length > 0 ? revision : null;
+  return row ?? null;
 }

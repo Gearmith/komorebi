@@ -35,6 +35,7 @@ export interface Notice {
 const STALE_CHECK_MS = 7 * 24 * 60 * 60 * 1000;
 /** More than these at once become a single notice. */
 const MAX_NOTICES = 3;
+const JOINED_TAG = "new-chapters";
 
 /** Manga of the library to look at now, the ones waiting longest first. */
 export function nextToCheck(state: LibraryState, checks: SeriesChecks, limit: number): LibraryManga[] {
@@ -54,10 +55,16 @@ export function findNews(state: LibraryState, manga: LibraryManga, chapters: Cha
   return count > 0 && !isChapterRead(state, manga, chapter.id) ? { manga, chapter, count } : null;
 }
 
+/** Manga whose notice reached nobody: the next run has to find their chapters again. */
+export function unannounced(news: News[], missed: Notice[]): Set<string> {
+  const tags = new Set(missed.map(({ tag }) => tag));
+  return new Set(news.map(({ manga }) => mangaKey(manga)).filter((key) => tags.has(key) || tags.has(JOINED_TAG)));
+}
+
 export function buildNotices(news: News[]): Notice[] {
   if (news.length > MAX_NOTICES) {
     const names = news.slice(0, MAX_NOTICES).map(({ manga }) => manga.title);
-    return [{ title: `${news.length} mangas con capítulos nuevos`, body: `${names.join(", ")} y ${news.length - MAX_NOTICES} más`, url: "/", tag: "new-chapters" }];
+    return [{ title: `${news.length} mangas con capítulos nuevos`, body: `${names.join(", ")} y ${news.length - MAX_NOTICES} más`, url: "/", tag: JOINED_TAG }];
   }
   return news.map(({ manga, chapter, count }) => ({
     title: manga.title,
