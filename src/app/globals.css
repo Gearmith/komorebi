@@ -413,6 +413,8 @@ body {
     z-index: 100;
     display: grid;
     place-items: center;
+    /* `Splash` reads the safe area from here. It does not move the mark. */
+    padding-top: env(safe-area-inset-top);
     background: var(--bg);
     pointer-events: none;
     animation: splash-timeout 200ms ease-out 5s forwards;
@@ -422,13 +424,16 @@ body {
   }
 
   /*
-   * Where the launch image drew the mark: the center of the screen. The page
-   * starts at its top; when the clock has a bar of its own there is no safe
-   * area, and the page starts below that bar. See `LAUNCH_BOOT_SCRIPT`.
+   * Where the launch image drew the mark: the center of the screen, less the
+   * distance from its top to the page. That distance is a fixed number since
+   * the second launch, so the mark stays still while iOS settles the height of
+   * the page. The first launch works it out. See `LAUNCH_BOOT_SCRIPT`.
    */
-  .splash img {
+  .splash svg {
     position: absolute;
-    top: calc(var(--screen-height, 100dvh) / 2 - max(0px, var(--screen-height, 100dvh) - 100dvh - env(safe-area-inset-top) * 1000));
+    top: calc(
+      var(--screen-height, 100dvh) / 2 - var(--launch-inset, max(0px, var(--screen-height, 100dvh) - 100dvh - env(safe-area-inset-top) * 1000))
+    );
     transform: translateY(-50%);
   }
 

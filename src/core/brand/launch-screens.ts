@@ -49,12 +49,33 @@ export const LAUNCH_SCREENS: LaunchScreen[] = IPHONE_SCREENS.flatMap(([width, he
   })),
 );
 
+/** Where the device keeps the distance from the top of the screen to the page. */
+export const LAUNCH_INSET_KEY = "komorebi:launch-inset";
+
+interface PagePlacement {
+  screenHeight: number;
+  pageHeight: number;
+  safeAreaTop: number;
+}
+
 /**
- * Inline script that tells the styles the height of the screen. iOS centers
- * the launch image on it, and the mark of the app must land in the same place;
- * the height of the page is not reliable this early.
+ * Distance from the top of the screen to the page, or null while iOS still
+ * reports the height of the whole screen. With a safe area the page starts at
+ * the top of the screen; without it, below the bar with the clock.
  */
-export const LAUNCH_BOOT_SCRIPT = `if(navigator.standalone)document.documentElement.style.setProperty("--screen-height",screen.height+"px")`;
+export function launchInset({ screenHeight, pageHeight, safeAreaTop }: PagePlacement): number | null {
+  if (safeAreaTop > 0) return 0;
+  const inset = screenHeight - pageHeight;
+  return inset > 0 ? inset : null;
+}
+
+/**
+ * Inline script that tells the styles where iOS centered the launch image: the
+ * height of the screen and the distance from its top to the page. The height
+ * of the page changes during startup and would move the mark, so the distance
+ * comes from the previous launch. See `components/shell/Splash`.
+ */
+export const LAUNCH_BOOT_SCRIPT = `if(navigator.standalone){let s=document.documentElement.style;s.setProperty("--screen-height",screen.height+"px");try{let i=localStorage.getItem("${LAUNCH_INSET_KEY}");if(i!==null)s.setProperty("--launch-inset",i+"px")}catch{}}`;
 
 /** Icons for the Android home screen and launch screen. `maskable` ones fill the square: Android cuts the shape. */
 export const APP_ICONS = [
