@@ -179,13 +179,25 @@ body {
   }
 }
 
+@keyframes sink {
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
 /*
  * Browsers replay an animation when a hidden page is shown again, and the
  * router hides pages instead of removing them. `AppShell` marks the entrances
  * that already played.
  */
-[data-played] {
+[data-played]:not([data-leaving]) {
   animation: none !important;
+}
+
+/* Leaving is quicker than arriving. `Presence` removes the notice when it ends. */
+[data-leaving] {
+  animation: sink 180ms var(--ease-leave) forwards;
 }
 
 /* Placeholders wait a moment: most answers are on the device and arrive first. */

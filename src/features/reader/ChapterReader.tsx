@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type M
 import Link from "next/link";
 import { ImageOff } from "lucide-react";
 import { Button, buttonClasses } from "@/components/ui/Button";
+import { Presence } from "@/components/ui/Presence";
 import type { Chapter } from "@/core/engines/types";
 import { findProgress, isChapterRead, saveProgress, setChapterRead } from "@/core/library/library";
 import type { LibraryManga, MangaRef } from "@/core/library/types";
@@ -217,13 +218,13 @@ export function ChapterReader({
         next={nextChapter}
       />
 
-      {alreadyRead && nextUnread && controlsVisible && (
-        <div role="status" className="glass-strong animate-rise fixed inset-x-4 top-[calc(var(--top)+3.75rem)] z-20 mx-auto flex max-w-md items-center gap-2 rounded-[1.375rem] py-1 pr-1 pl-4 text-[0.9375rem]">
+      {nextUnread && (
+        <Presence show={alreadyRead && controlsVisible} role="status" className="glass-strong fixed inset-x-4 top-[calc(var(--top)+3.75rem)] z-20 mx-auto flex max-w-md items-center gap-2 rounded-[1.375rem] py-1 pr-1 pl-4 text-[0.9375rem]">
           <p className="min-w-0 flex-1 leading-5">Ya leíste este capítulo</p>
           <Link href={readerHref(mangaRef, nextUnread.id)} replace className={buttonClasses("ghost")}>
             Ir al {nextUnread.number ?? "siguiente"}
           </Link>
-        </div>
+        </Presence>
       )}
 
       <main ref={main} onClick={() => setControlsVisible((visible) => !visible)} className="mx-auto max-w-3xl pt-[env(safe-area-inset-top)]">

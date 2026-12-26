@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Search, WifiOff } from "lucide-react";
 import { LibraryIcon, TodayIcon } from "@/components/ui/Icons";
+import { Presence } from "@/components/ui/Presence";
 import { cn } from "@/lib/cn";
 
 const SECTIONS = [
@@ -54,15 +55,15 @@ function onConnectionChange(listener: () => void): () => void {
 /** Stays while there is no connection; what failed loads by itself when it returns. */
 function OfflineNotice() {
   const online = useSyncExternalStore(onConnectionChange, () => navigator.onLine, () => true);
-  if (online) return null;
   return (
-    <p
+    <Presence
+      show={!online}
       role="status"
-      className="glass animate-rise fixed inset-x-5 bottom-[calc(var(--bottom)+4.5rem)] z-30 mx-auto flex max-w-sm items-center gap-2.5 rounded-[1.375rem] px-4 py-3 text-[0.9375rem] leading-5"
+      className="glass fixed inset-x-5 bottom-[calc(var(--bottom)+4.5rem)] z-30 mx-auto flex max-w-sm items-center gap-2.5 rounded-[1.375rem] px-4 py-3 text-[0.9375rem] leading-5"
     >
       <WifiOff aria-hidden className="size-5 shrink-0" />
       Sin conexión. Puedes leer los capítulos guardados.
-    </p>
+    </Presence>
   );
 }
 
