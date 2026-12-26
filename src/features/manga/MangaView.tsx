@@ -25,6 +25,7 @@ import { recordSeries } from "@/lib/series-store";
 import { preloadApi, useStoredApi } from "@/lib/stored-responses";
 import { leaveManga, openedManga } from "@/lib/view-motion";
 import { ChapterList } from "./ChapterList";
+import { Synopsis } from "./Synopsis";
 
 const NOTICEABLE_WAIT_MS = 250;
 
@@ -77,7 +78,6 @@ function UnreadableManga({ mangaRef }: { mangaRef: MangaRef }) {
 
 function MangaDetails({ mangaRef }: { mangaRef: MangaRef }) {
   const library = useLibrary();
-  const [expanded, setExpanded] = useState(false);
   const { data, error, retry } = useStoredApi<MangaResponse>(sourceUrl("manga", { id: mangaRef.mangaId }));
   const saved = useSavedChapters();
   // Details that were ready are simply there; only the ones waited for make an entrance.
@@ -158,21 +158,13 @@ function MangaDetails({ mangaRef }: { mangaRef: MangaRef }) {
           </div>
 
           {(manga.description || manga.genres.length > 0) && (
-            <div className="mx-5 mt-4 text-[0.9375rem] leading-5">
-              {manga.description && <p className={cn("whitespace-pre-line opacity-90", !expanded && "line-clamp-2")}>{manga.description}</p>}
-              {expanded && (
-                <>
-                  <p className="mt-3 text-ink-muted">{[...manga.genres.slice(0, 8), manga.status].filter(Boolean).join(", ")}</p>
-                  <a href={manga.url} target="_blank" rel="noreferrer noopener" className="mt-1 flex min-h-11 items-center gap-2 font-semibold">
-                    <ExternalLink aria-hidden className="size-4.5" />
-                    Abrir en {SOURCE.name}
-                  </a>
-                </>
-              )}
-              <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="min-h-11 cursor-pointer font-semibold text-amber">
-                {expanded ? "Ver menos" : "Ver más"}
-              </button>
-            </div>
+            <Synopsis description={manga.description}>
+              <p className="mt-3 text-ink-muted">{[...manga.genres.slice(0, 8), manga.status].filter(Boolean).join(", ")}</p>
+              <a href={manga.url} target="_blank" rel="noreferrer noopener" className="mt-1 flex min-h-11 items-center gap-2 font-semibold">
+                <ExternalLink aria-hidden className="size-4.5" />
+                Abrir en {SOURCE.name}
+              </a>
+            </Synopsis>
           )}
 
           {chapters.length === 0 ? (

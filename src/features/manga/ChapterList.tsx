@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { Check, Smartphone } from "lucide-react";
 import { ChapterTitle } from "@/components/manga/ChapterTitle";
 import { ReaderLink } from "@/components/manga/ReaderLink";
+import { Presence } from "@/components/ui/Presence";
 import { formatChapterDate } from "@/core/chapters/name";
 import type { Chapter } from "@/core/engines/types";
 import { setChapterRead, setChaptersRead, unreadBefore } from "@/core/library/library";
@@ -66,27 +67,31 @@ export function ChapterList({ chapters, sourceKey, mangaId, readChapters, savedC
 
   const library = useLibrary();
   const earlier = resume ? unreadBefore(library, { sourceKey, mangaId }, chapters, resume.chapterId) : [];
+  // The notice keeps its text while it leaves.
   const [notice, setNotice] = useState<EarlierNotice | null>(null);
+  const [noticeShown, setNoticeShown] = useState(false);
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    const timer = setTimeout(() => setNoticeShown(false), NOTICE_MS);
     return () => clearTimeout(timer);
   }, [notice]);
 
   const markEarlier = (chapterIds: string[]) => {
     updateLibrary((state) => setChaptersRead(state, { sourceKey, mangaId }, chapterIds, true));
     setNotice({ kind: "done", chapterIds });
+    setNoticeShown(true);
   };
   const undo = (chapterIds: string[]) => {
     updateLibrary((state) => setChaptersRead(state, { sourceKey, mangaId }, chapterIds, false));
-    setNotice(null);
+    setNoticeShown(false);
   };
   const toggleRead = useCallback(
     (chapterId: string, read: boolean) => {
       const ref = { sourceKey, mangaId };
       updateLibrary((state) => setChapterRead(state, ref, chapterId, read));
       const chapterIds = read ? unreadBefore(getLibrary(), ref, chapters, chapterId) : [];
-      setNotice(chapterIds.length > 0 ? { kind: "offer", chapterIds } : null);
+      if (chapterIds.length > 0) setNotice({ kind: "offer", chapterIds });
+      setNoticeShown(chapterIds.length > 0);
     },
     [chapters, sourceKey, mangaId],
   );
@@ -161,7 +166,7 @@ export function ChapterList({ chapters, sourceKey, mangaId, readChapters, savedC
       {/* Outside the panel, whose blur would hold it in place. */}
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--bottom)+0.5rem)] z-20 mx-auto max-w-md">
         {notice && (
-          <div key={notice.kind} className="animate-rise bg-surface-muted shadow-[0_10px_30px_rgb(0_0_0/0.4)] pointer-events-auto flex min-h-14 items-center justify-between gap-3 rounded-full py-1.5 pr-1.5 pl-5 text-[0.9375rem] leading-5">
+          <Presence key={notice.kind} show={noticeShown} className="bg-surface-muted shadow-[0_10px_30px_rgb(0_0_0/0.4)] pointer-events-auto flex min-h-14 items-center justify-between gap-3 rounded-full py-1.5 pr-1.5 pl-5 text-[0.9375rem] leading-5">
             <span className="tabular-nums">{describeNotice(notice)}</span>
             <button
               type="button"
@@ -170,7 +175,7 @@ export function ChapterList({ chapters, sourceKey, mangaId, readChapters, savedC
             >
               {notice.kind === "offer" ? "Marcar leídos" : "Deshacer"}
             </button>
-          </div>
+          </Presence>
         )}
       </div>
     </>
